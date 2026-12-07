@@ -165,10 +165,14 @@ The BLS datasets are **not committed** to git (`data/bls_*.csv` is in `.gitignor
 source myenv/bin/activate          # with requirements.txt installed
 # Optional: higher API limits with a free key from https://data.bls.gov/registrationEngine/
 # export BLS_API_KEY=your_key_here
-python3 fetch_bls_data.py
+python3 fetch_dashboard_data.py
 ```
 
-This writes four files to `data/`: `bls_timeseries.csv`, `bls_qcew_county.csv`, `bls_oews_msa.csv` and `bls_oews_national.csv`. Whoever runs `./run.sh` to deploy must have these files locally, because they are uploaded with the build.
+This writes everything the dashboard needs to `data/`: the expanded monthly series (`bls_timeseries_expanded.csv`), county wages (`bls_qcew_county.csv`), occupational wages for the U.S. and 393 metro areas (`bls_oews_national.csv`, `bls_oews_msa.csv`), the Metro Detroit series, and the official QCEW benchmarks used by Task 3. It downloads and checks everything before replacing any file.
+
+> **Re-run it if you fetched data before Dec 7, 2026.** The old `bls_oews_msa.csv` held 137 *nonmetropolitan* areas instead of the metro areas, because the starter script read the wrong workbook from BLS's zip file. The dashboard's metro charts need the corrected file.
+
+Then run the dashboard locally with `python3 main.py` and open <http://127.0.0.1:8057>. Whoever runs `./run.sh` to deploy must have these files locally, because they are uploaded with the build.
 
 ---
 
