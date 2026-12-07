@@ -2,7 +2,7 @@
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-from dash import html
+from dash import Input, Output, callback, dcc, html
 
 from . import data
 from .style import DARK_BLUE, VERMILLION, cards, chart, row, subtabs, table
@@ -40,7 +40,7 @@ def period_bars():
 def wage_vs_shelter_waterfall():
     growth = data.growth
     fig = go.Figure(go.Waterfall(
-        x=['Nominal wage growth', 'Shelter price growth (subtract)', 'Wage minus shelter growth'],
+        x=['Nominal<br>wage growth', 'Shelter price growth<br>(subtract)', 'Wage minus<br>shelter growth'],
         measure=['absolute', 'relative', 'total'],
         y=[growth.Wages, -growth.Shelter, 0],
         connector={'line': {'color': '#777'}},
@@ -53,9 +53,22 @@ def wage_vs_shelter_waterfall():
     return fig
 
 
-def jolts_line():
-    return px.line(data.jolts, title='Labor-market activity | Dec 2015–Dec 2025',
-                   labels={'value': 'Thousands of jobs or events', 'date': 'Month', 'variable': 'Series'})
+def jolts_line(series):
+    fig = px.line(data.jolts[series], title='Labor-market activity | Dec 2015–Dec 2025',
+                  labels={'value': 'Thousands of jobs or events', 'date': 'Month', 'variable': 'Series'})
+    fig.update_traces(connectgaps=False)
+    return fig
+
+
+@callback(Output('jolts-chart', 'children'), Input('jolts-series', 'value'))
+def update_jolts(series):
+    if not series:
+        return html.P('Pick at least one series.')
+    series = [name for name in data.jolts.columns if name in series]   # stable color order
+    peaks = '; '.join(f'{name} peaked at {data.jolts[name].max():,.0f}k in {data.jolts[name].idxmax():%b %Y}'
+                      for name in series)
+    return chart(jolts_line(series), f'{peaks}. Openings are a stock; hires, quits and layoffs are monthly flows. '
+                                     'Missing observations remain gaps.')
 
 
 def quits_to_layoffs_line():
@@ -154,8 +167,10 @@ def wages_vs_prices_section():
 
 def jobs_market_section():
     return [
-        chart(jolts_line(), 'Openings are a stock; hires, quits and layoffs are monthly flows. '
-              'Missing observations remain gaps.'),
+        html.Label('Series to show'),
+        dcc.Checklist(list(data.jolts.columns), list(data.jolts.columns), id='jolts-series', inline=True,
+                      labelStyle={'marginRight': '18px'}),
+        dcc.Loading(html.Div(id='jolts-chart')),
         chart(quits_to_layoffs_line(), quits_to_layoffs_note()),
     ]
 

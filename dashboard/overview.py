@@ -28,6 +28,14 @@ CLEANING_STEPS = [
     'Match regional and national occupations by SOC code; compare annual median wages separately from QCEW weekly '
     'averages.',
     'Engineer workers per establishment; split modeling data by county and exclude payroll to avoid target leakage.',
+    'Use annual wage columns, not hourly: occupations without a standard 2,080-hour year (e.g. teachers, pilots) '
+    'have no hourly figures. Top-coded wages (very high earners above the BLS reporting ceiling) are blank, so '
+    'pay-range charts only rank occupations with published 10th and 90th percentiles.',
+    'Small-area outliers: a tiny metro with a few hundred workers in a rare job can show a location quotient above '
+    '100, and a few small counties have extreme weekly wages. The metro scatter applies an adjustable employment '
+    'floor and the county charts clip the axis at the 99th percentile, stating how many points are off-scale.',
+    'Fix the OEWS download to read the metropolitan-area workbook (393 MSAs) instead of the nonmetropolitan one '
+    'that the starter script picked by default.',
 ]
 
 
@@ -87,8 +95,8 @@ def layout():
     cleaning = html.Div([
         html.H2('Data preparation and limitations'),
         html.Ol([html.Li(step) for step in CLEANING_STEPS]),
-        html.P('The regional OEWS file contains nonmetropolitan areas, not Detroit metro. County suppression and '
-               'selected-industry coverage limit comparisons. OEWS annual medians, QCEW weekly averages and '
+        html.P('County suppression and selected-industry coverage limit county comparisons. OEWS annual medians, '
+               'QCEW weekly averages and '
                'national hourly earnings are different measures.'),
         html.P(_expansion_note()),
     ])
@@ -99,6 +107,7 @@ def layout():
         html.Div(questions, style=PANEL),
         html.Div(_executive_summary(), style=PANEL),
         html.Div(guide, style=PANEL),
-        html.Details([html.Summary('Data preparation and limitations (8 steps)', style={'cursor': 'pointer'}),
+        html.Details([html.Summary(f'Data preparation and limitations ({len(CLEANING_STEPS)} steps)',
+                                   style={'cursor': 'pointer'}),
                       cleaning], style=PANEL),
     ]

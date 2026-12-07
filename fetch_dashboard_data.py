@@ -127,6 +127,9 @@ def validate_oews(frame, regional):
         raise ValueError(f'{label}: no usable annual median wages')
     if regional and not detail['prim_state'].eq('MI').any():
         raise ValueError(f'{label}: no Michigan observations for the dashboard')
+    # area_type 4 = metropolitan statistical area; 6 = nonmetropolitan area (wrong workbook).
+    if regional and not pd.to_numeric(frame['area_type'], errors='coerce').eq(4).all():
+        raise ValueError(f'{label}: expected metropolitan areas only (area_type 4)')
     return frame
 
 
@@ -140,9 +143,8 @@ def build(output_dir):
     receipt = {'retrieved_at_utc': datetime.now(timezone.utc).isoformat(),
                'timeseries_years': [2015, 2025], 'qcew_year': 2024,
                'oews_release': 'May 2024', 'files': []}
-    # The original fetcher preserves its archive-selection behavior for OEWS.
-    # In the existing dashboard the regional file may contain nonmetropolitan
-    # areas; Metro Detroit shelter/wage comparisons use the separate API file.
+    # fetch_oews_zip picks the metropolitan (MSA_) workbook from the 'ma' archive;
+    # validate_oews checks that. Metro Detroit shelter/wage series come from the API.
     with tempfile.TemporaryDirectory(prefix='.bls-staging-', dir=output_dir) as staging:
         staging = Path(staging)
         with create_session() as session:

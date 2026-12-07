@@ -106,12 +106,14 @@ import hashlib
 from pathlib import Path
 
 hasher = hashlib.sha256()
-files = [Path("Dockerfile"), Path("requirements.txt"), Path("main.py")]
+files = [Path("Dockerfile"), Path("requirements.txt")]
+# All top-level Python files (main.py imports the dashboard, which imports the others).
+files.extend(sorted(Path(".").glob("*.py")))
 
-for folder in ["data", "examples"]:
+for folder in ["data", "examples", "dashboard"]:
     p_dir = Path(folder)
     if p_dir.exists():
-        files.extend(sorted(p for p in p_dir.rglob("*") if p.is_file()))
+        files.extend(sorted(p for p in p_dir.rglob("*") if p.is_file() and "__pycache__" not in p.parts))
 
 for path in files:
     if path.exists():

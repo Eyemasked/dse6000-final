@@ -296,9 +296,20 @@ def fetch_oews_zip(
 
     try:
         with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
-            xlsx_files = [name for name in zf.namelist() if name.lower().endswith(".xlsx")]
-            if not xlsx_files:
-                raise BLSFeedError(f"No .xlsx file found inside {url}")
+            # Archives can hold several workbooks: oesm24ma.zip has BOS_ (nonmetropolitan areas),
+            # MSA_ (metropolitan areas) and file_descriptions. Pick the one for this geography
+            # by name; taking the first listed silently returned nonmetropolitan data.
+            xlsx_files = [
+                name for name in zf.namelist()
+                if name.lower().endswith(".xlsx") and "file_descriptions" not in name.lower()
+            ]
+            prefix = {"ma": "msa_"}.get(geo_suffix)
+            if prefix:
+                xlsx_files = [n for n in xlsx_files if n.rsplit("/", 1)[-1].lower().startswith(prefix)]
+            if len(xlsx_files) != 1:
+                raise BLSFeedError(
+                    f"Expected one data workbook inside {url}, found: {xlsx_files or zf.namelist()}"
+                )
             with zf.open(xlsx_files[0]) as f:
                 df = pd.read_excel(f, engine="openpyxl", dtype={"AREA": str, "area": str})
     except zipfile.BadZipFile as exc:

@@ -139,7 +139,7 @@ def _detailed_occupations(frame):
     Suppressed values ('*', '#', '**') and non-positive numbers become NaN, never zero.
     """
     out = frame.loc[frame.o_group.eq('detailed') & frame.i_group.eq('cross-industry')].copy()
-    for col in ['a_median', 'tot_emp']:
+    for col in ['a_median', 'tot_emp', 'loc_quotient']:
         out[col] = pd.to_numeric(out[col], errors='coerce')
         out.loc[out[col] <= 0, col] = float('nan')
     return out
@@ -148,17 +148,24 @@ def _detailed_occupations(frame):
 occupations_national = _detailed_occupations(
     pd.read_csv(DATA / 'bls_oews_national.csv', dtype={'occ_code': str}))
 occupations_regional = _detailed_occupations(
-    pd.read_csv(DATA / 'bls_oews_msa.csv', dtype={'occ_code': str}))
+    pd.read_csv(DATA / 'bls_oews_msa.csv', dtype={'occ_code': str, 'area': str}, low_memory=False))
+# "San Jose-Sunnyvale-Santa Clara, CA" -> "San Jose, CA" for hover labels.
+occupations_regional['metro'] = occupations_regional.area_title.str.replace(
+    r'^([^-,]+)[^,]*,\s*([A-Z]{2}).*$', r'\1, \2', regex=True)
 assert not occupations_national.occ_code.duplicated().any()
 assert not occupations_regional.duplicated(['area', 'occ_code']).any()
 
-# Michigan areas vs. the national median for the same occupation.
+# Michigan metro areas vs. the national median for the same occupation.
 michigan_gaps = (occupations_regional.loc[occupations_regional.prim_state.eq('MI')]
                  .merge(occupations_national[['occ_code', 'a_median']]
                         .rename(columns={'a_median': 'national_median'}),
                         on='occ_code', validate='many_to_one')
                  .dropna(subset=['a_median', 'national_median']))
 michigan_gaps['gap_pct'] = 100 * (michigan_gaps.a_median / michigan_gaps.national_median - 1)
+
+# Occupations offered in the metro scatter: published in at least 100 metro areas.
+_metro_counts = occupations_regional.dropna(subset=['a_median', 'loc_quotient', 'tot_emp']).groupby('occ_title').size()
+metro_occupation_options = sorted(_metro_counts[_metro_counts >= 100].index)
 
 # Occupations with a published median, lowest to highest; percentiles made numeric.
 occupations_ranked = occupations_national.dropna(subset=['a_median']).sort_values('a_median')

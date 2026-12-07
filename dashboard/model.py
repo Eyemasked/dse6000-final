@@ -1,9 +1,12 @@
 """Task 5: predict a county's average weekly wage in an industry.
 
-Two models are compared on the same held-out counties:
+Two models are compared:
     * Ridge regression (linear baseline)
     * Random forest (captures non-linear effects and interactions)
-The one with the lower test RMSE is used by the live predictor in the dashboard.
+
+Selection: 5-fold cross-validation on the training counties picks the model with the
+lower average RMSE. The held-out test counties are used only afterwards, to report how
+the chosen model does on places it has never seen.
 
 Leakage guards: payroll (total_annual_wages) is excluded because weekly wage is
 derived from it, and the train/test split is by county, so no county appears
@@ -17,7 +20,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import GroupShuffleSplit
+from sklearn.model_selection import GroupKFold, GroupShuffleSplit, cross_val_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
@@ -47,7 +50,7 @@ def _candidate_models():
 @dataclass
 class WageModels:
     fitted: dict             # model name -> fitted Pipeline
-    metrics: pd.DataFrame    # MAE / RMSE / R² per model, best (lowest RMSE) first
+    metrics: pd.DataFrame    # CV RMSE (selection) and test MAE / RMSE / R² per model, winner first
     winner: str              # name of the best model
     test_results: pd.DataFrame  # Actual, Predicted (winner) and Industry for every test row
     n_train: int
@@ -70,20 +73,27 @@ def train_and_compare(county_wages):
     assert not set(county_wages.area_fips.iloc[train]) & set(county_wages.area_fips.iloc[test])
     print(f'Train: {len(train):,} | Test: {len(test):,}')
 
+    # Folds also split by county, so a county is never in both a fold's training and validation part.
+    folds = GroupKFold(n_splits=5)
+    train_groups = county_wages.area_fips.iloc[train]
+
     fitted, predictions, scores = {}, {}, []
     for name, estimator in _candidate_models().items():
         pipeline = Pipeline([('prep', _preprocessing()), ('model', estimator)])
+        cv_rmse = -cross_val_score(pipeline, X_train, y_train, groups=train_groups, cv=folds,
+                                   scoring='neg_root_mean_squared_error')
         pipeline.fit(X_train, y_train)
         predicted = pipeline.predict(X_test)
         fitted[name], predictions[name] = pipeline, predicted
         scores.append({'Model': name,
-                       'MAE': mean_absolute_error(y_test, predicted),
-                       'RMSE': np.sqrt(mean_squared_error(y_test, predicted)),
-                       'R²': r2_score(y_test, predicted)})
-    metrics = pd.DataFrame(scores).sort_values('RMSE').reset_index(drop=True)
+                       'CV RMSE (training, 5-fold)': cv_rmse.mean(),
+                       'CV RMSE spread (sd)': cv_rmse.std(),
+                       'Test MAE': mean_absolute_error(y_test, predicted),
+                       'Test RMSE': np.sqrt(mean_squared_error(y_test, predicted)),
+                       'Test R²': r2_score(y_test, predicted)})
+    metrics = pd.DataFrame(scores).sort_values('CV RMSE (training, 5-fold)').reset_index(drop=True)
     winner = metrics.loc[0, 'Model']
-    print(f'Selected model: {winner} (lowest held-out RMSE). '
-          'This test comparison is not an independent final validation after selection.')
+    print(f'Selected model: {winner} (lowest cross-validated RMSE on the training counties).')
 
     test_results = pd.DataFrame({'Actual': y_test.to_numpy(), 'Predicted': predictions[winner],
                                  'Industry': X_test.industry.to_numpy()})

@@ -276,8 +276,50 @@ def employment_vs_pay_scatter():
 
 
 def michigan_gap_boxes():
-    return px.box(data.michigan_gaps, x='gap_pct', y='area_title', title='Michigan nonmetropolitan wage gaps',
-                  labels={'gap_pct': 'Difference from national median (%)', 'area_title': 'Area'})
+    order = data.michigan_gaps.groupby('metro').gap_pct.median().sort_values().index
+    fig = px.box(data.michigan_gaps, x='gap_pct', y='metro', category_orders={'metro': list(order)}, height=620,
+                 title='Michigan metro areas: occupation pay vs. the national median',
+                 labels={'gap_pct': 'Difference from national median for the same occupation (%)', 'metro': ''})
+    fig.add_vline(x=0, line_dash='dash', line_color=MUTED)
+    return fig
+
+
+METRO_EMPLOYMENT_FLOORS = [0, 100, 250, 500, 1000, 2500]
+
+
+def metro_concentration_bubbles(occupation, min_jobs):
+    """Is an occupation paid more in metros where it is more concentrated (location quotient > 1)?"""
+    rows = data.occupations_regional.loc[data.occupations_regional.occ_title.eq(occupation)].dropna(
+        subset=['loc_quotient', 'a_median', 'tot_emp'])
+    shown = rows.loc[rows.tot_emp >= min_jobs]
+    fig = px.scatter(shown, x='loc_quotient', y='a_median', size='tot_emp', size_max=40, hover_name='metro',
+                     hover_data={'tot_emp': ':,', 'loc_quotient': ':.2f', 'a_median': ':$,.0f'},
+                     title=f'{occupation}: concentration vs. pay across metro areas',
+                     labels={'loc_quotient': 'Location quotient (1 = U.S. average concentration)',
+                             'a_median': 'Annual median wage ($)', 'tot_emp': 'Jobs'})
+    fig.update_traces(marker={'color': BLUE, 'opacity': 0.7, 'line': {'width': 0.5, 'color': '#ffffff'}})
+    fig.add_vline(x=1, line_dash='dash', line_color=MUTED)
+    return fig, rows, shown
+
+
+@callback(Output('metro-bubbles', 'children'), Input('metro-occupation', 'value'), Input('metro-min-jobs', 'value'))
+def metro_bubbles(occupation, floor_index):
+    min_jobs = METRO_EMPLOYMENT_FLOORS[floor_index]
+    fig, rows, shown = metro_concentration_bubbles(occupation, min_jobs)
+    if len(shown) < 3:
+        return html.P(f'Fewer than 3 metro areas have at least {min_jobs:,} {occupation} jobs. Lower the floor.')
+    corr = shown[['loc_quotient', 'a_median']].corr(method='spearman').iloc[0, 1]
+    pattern = ('metros where this job is more concentrated tend to pay more' if corr > 0.1 else
+               'metros where this job is more concentrated tend to pay less' if corr < -0.1 else
+               'there is no clear link between concentration and pay')
+    dropped = rows.loc[rows.tot_emp < min_jobs]
+    dropped_note = f' The {min_jobs:,}-job floor hides {len(dropped)} smaller metros.' if len(dropped) else ''
+    if len(dropped) and dropped.loc_quotient.max() > shown.loc_quotient.max():
+        dropped_note += (f' Their location quotients reach {dropped.loc_quotient.max():.1f}, above anything shown: '
+                         'in a tiny metro a few workers can make the ratio spike.')
+    return chart(fig, f'{len(shown)} metro areas shown. Rank correlation between concentration and median pay: '
+                      f'{corr:+.2f}, so {pattern}.'
+                      + dropped_note)
 
 
 # ---------------------------------------------------------------------------
@@ -285,9 +327,35 @@ def michigan_gap_boxes():
 # ---------------------------------------------------------------------------
 
 def actual_vs_predicted_scatter():
-    return px.scatter(models.test_results, x='Actual', y='Predicted', color='Industry',
-                      title='Held-out actual vs predicted wages',
-                      labels={'Actual': 'Actual ($/week)', 'Predicted': 'Predicted ($/week)'})
+    results = models.test_results
+    fig = px.scatter(results, x='Actual', y='Predicted', color='Industry', opacity=0.7,
+                     title='Held-out test counties: actual vs. predicted weekly wage',
+                     labels={'Actual': 'Actual ($/week)', 'Predicted': 'Predicted ($/week)'})
+    top = max(results.Actual.max(), results.Predicted.max())
+    fig.add_trace(go.Scatter(x=[0, top], y=[0, top], mode='lines', line={'dash': 'dash', 'color': MUTED},
+                             name='Perfect prediction', hoverinfo='skip'))
+    return fig
+
+
+def underprediction_note():
+    """How the model does on the top 5% highest-paying test counties."""
+    results = models.test_results
+    top = results.loc[results.Actual >= results.Actual.quantile(0.95)]
+    shortfall = (top.Actual - top.Predicted).median()
+    return (f'For the top 5% highest-paying test counties it predicts a median ${shortfall:,.0f}/week too low: '
+            'rare high-wage counties are hard to learn from size, state and industry alone.')
+
+
+def model_choice_note():
+    best, other = models.metrics.iloc[0], models.metrics.iloc[1]
+    cv = 'CV RMSE (training, 5-fold)'
+    return (f'Why {best.Model}: it had the lower cross-validated error on the training counties '
+            f'(${best[cv]:,.0f} vs. ${other[cv]:,.0f} per week), and the held-out test confirms it '
+            f'(R² {best["Test R²"]:.2f} vs. {other["Test R²"]:.2f}). The linear model adds up one effect per '
+            'feature and cannot express interactions (for example, workplace size may matter differently in '
+            'Information than in Retail); a random forest can learn them. Ridge stays as an interpretable '
+            'baseline. The test set '
+            'was not used to choose the model, so its scores are an honest estimate for new counties.')
 
 
 def predictor_section():
@@ -296,19 +364,22 @@ def predictor_section():
                      for fips in data.state_fips_options]
     return [
         html.H3('Wage predictor'),
-        html.P(f'{len(data.county_wages):,} records; {models.n_train:,} training and {models.n_test:,} test records. '
-               'County-group holdout; payroll excluded.'),
+        html.P(f'Target: a county-industry average weekly wage. Features: state, industry, employment and workers '
+               f'per establishment (payroll is excluded because the wage is computed from it). '
+               f'{len(data.county_wages):,} records; {models.n_train:,} training and {models.n_test:,} test records, '
+               'split by county so test counties are unseen places.'),
         table(models.metrics),
+        html.P(model_choice_note()),
         chart(actual_vs_predicted_scatter(),
-              f'{models.winner} has the lowest held-out RMSE. Model selection uses this holdout, not a separate '
-              'final validation.'),
+              f'{models.winner} predictions for the held-out test counties; points on the dashed line would be '
+              'perfect. ' + underprediction_note()),
         html.H4('Try it: predict a county-industry weekly wage'),
         html.Div([
             html.Div([html.Label('State'),
                       dcc.Dropdown(state_options, '26', id='state', clearable=False)]),
             html.Div([html.Label('Industry'),
                       dcc.Dropdown(industries, industries[0], id='industry', clearable=False)]),
-            html.Div([html.Label('Employment in the county-industry (jobs)'),
+            html.Div([html.Label('Jobs in the county-industry'),
                       dcc.Input(id='employment', type='number', min=1, value=1000)]),
             html.Div([html.Label('Workers per establishment'),
                       dcc.Input(id='workers', type='number', min=0.01, value=20)]),
@@ -326,7 +397,17 @@ def predict(state, industry, employment, workers):
             or employment <= 0 or workers <= 0 or workers > employment):
         return 'Enter valid positive values; workers per establishment cannot exceed employment.'
     weekly = models.predict(state, industry, employment, workers)
-    return f'Estimated weekly wage: ${weekly:,.2f} | Annual equivalent: ${weekly * 52:,.2f}'
+    # Benchmarks: the actual employment-weighted wage for this industry nationally and in this state.
+    national = data.industry_gaps.set_index('industry').loc[industry, 'weighted_weekly']
+    state_abbr = qcew.STATE_ABBR[state]
+    in_state = data.state_gaps.loc[data.state_gaps.industry.eq(industry) & data.state_gaps.state.eq(state_abbr)]
+    lines = [f'Estimated weekly wage: ${weekly:,.2f} | Annual equivalent: ${weekly * 52:,.2f}',
+             html.Br(), html.Small(f'{industry} benchmarks (actual 2024): U.S. ${national:,.0f}/week '
+                                   f'({100 * (weekly / national - 1):+.0f}%)')]
+    if len(in_state):
+        state_wage = in_state.weighted_avg.iloc[0]
+        lines.append(html.Small(f' · {state_abbr} ${state_wage:,.0f}/week ({100 * (weekly / state_wage - 1):+.0f}%)'))
+    return lines
 
 
 # ---------------------------------------------------------------------------
@@ -346,15 +427,30 @@ def county_section():
     ]
 
 
+def metro_controls():
+    default = 'Software Developers' if 'Software Developers' in data.metro_occupation_options else \
+        data.metro_occupation_options[0]
+    return html.Div([
+        html.Div([html.Label('Occupation (published in 100+ metro areas)'),
+                  dcc.Dropdown(data.metro_occupation_options, default, id='metro-occupation', clearable=False)]),
+        html.Div([html.Label('Only metros with at least this many jobs in the occupation'),
+                  dcc.Slider(0, len(METRO_EMPLOYMENT_FLOORS) - 1, step=1, value=3, id='metro-min-jobs',
+                             marks={i: f'{v:,}' for i, v in enumerate(METRO_EMPLOYMENT_FLOORS)})]),
+    ], className='form-grid')
+
+
 def occupations_section():
     return [
+        html.H4('Does concentration pay? Explore one occupation across metro areas'),
+        metro_controls(),
+        dcc.Loading(html.Div(id='metro-bubbles')),
         chart(top_median_bars(), 'Ranks use published detailed occupation medians; suppressed values are excluded.'),
         chart(pay_range_chart(),
               'The 10th–90th percentile spread measures pay dispersion, not guaranteed career progression.'),
-        row(chart(employment_vs_pay_scatter(), 'Large occupations are not necessarily the highest paying.'),
-            chart(michigan_gap_boxes(),
-                  'Compare matched occupations, not different mixes of jobs. The regional file contains '
-                  'nonmetropolitan areas, not Detroit metro.')),
+        chart(employment_vs_pay_scatter(), 'Large occupations are not necessarily the highest paying.'),
+        chart(michigan_gap_boxes(),
+              'Each box is one metro area; each point inside it is one occupation, compared with that same '
+              "occupation's national median. Comparing matched occupations avoids differences in job mix."),
     ]
 
 

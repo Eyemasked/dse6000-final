@@ -107,6 +107,11 @@ body { margin: 0; background: #24272c; }
 .dash-dropdown, .dash-dropdown *, [class*="dash-dropdown-content"], [class*="dash-dropdown-content"] *,
 .dash-input, .dash-input * { color: #172b3a !important; }
 .dash-dropdown, .dash-input { background: #fff !important; }
+input.dash-range-slider-input, input.dash-slider-input, .dash-slider-container input { color: #172b3a !important; }
+.dash-slider-mark { color: #c9d1d9 !important; }
+#metro-min-jobs input { display: none; }  /* its value is a position on the scale, not a job count */
+.dash-slider-track { background: #4a525c !important; }
+.dash-slider-range, .dash-slider-thumb { background: #56B4E9 !important; }
 label { display: block; margin: 12px 0 4px; }
 .form-grid { display: grid; gap: 4px 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 button { padding: 10px; border-radius: 6px; cursor: pointer; }
