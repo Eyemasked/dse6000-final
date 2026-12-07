@@ -1,4 +1,4 @@
-"""Where We Work tab.
+"""Wages by Place & Job tab (module name kept from its earlier "Where We Work" title).
 
 Sections:
     County wages        violin, histogram and state scatter for one industry (dropdown callback),
@@ -133,7 +133,7 @@ INDUSTRY_GAP_COLUMNS = {
     'jobs_above_county_median_pct': 'Jobs in above-median-wage counties (%)',
 }
 NATIONAL_CHECK_COLUMNS = {
-    'industry': 'Industry', 'calculated_weekly': 'Our county sum $/wk', 'official_weekly': 'BLS US000 $/wk',
+    'industry': 'Industry', 'calculated_weekly': 'County-sum estimate $/wk', 'official_weekly': 'BLS US000 $/wk',
     'difference': 'Difference $', 'difference_pct': 'Difference %', 'employment_coverage_pct': 'Jobs covered (%)',
     'excluded_jobs': 'Jobs not in county file', 'excluded_jobs_weekly_wage': 'Their implied $/wk',
     'unknown_county_jobs': '…in "county unknown" (XX999)',
@@ -186,16 +186,16 @@ def state_check_scatter(states):
                      hover_data={'calculated_weekly': ':,.0f', 'official_weekly': ':,.0f',
                                  'suppressed_counties': True, 'unknown_county_jobs': ':,',
                                  'annual_avg_emplvl': ':,', 'industry': False},
-                     title='Statewide check: our county sum vs. official BLS state row',
+                     title='Statewide check: county-sum estimate vs. official BLS state figure',
                      labels={'employment_coverage_pct': 'Share of official state jobs present in county file (%)',
-                             'difference': 'Our weighted wage − official ($/week)', 'industry': 'Industry',
+                             'difference': 'County-sum estimate − official ($/week)', 'industry': 'Industry',
                              'annual_avg_emplvl': 'Official jobs'})
     fig.add_hline(y=0, line_dash='dash', line_color=MUTED)
     return fig
 
 
 def verification_section():
-    """Compare our county-summed weighted wages with BLS's published US000 and statewide rows."""
+    """Compare the county-summed weighted wages with BLS's published US000 and statewide rows."""
     national = data.bench_national.sort_values('difference_pct')
     top_industry = data.industry_gaps.iloc[0].industry
     top = national.set_index('industry').loc[top_industry]
@@ -205,11 +205,11 @@ def verification_section():
     share_within_1 = (states.abs_diff <= 1).mean() * 100
 
     national_note = (
-        f'Nationally our county-summed weighted wages are within {national.difference_pct.abs().max():.1f}% of '
+        f'Nationally, the county-summed weighted wages are within {national.difference_pct.abs().max():.1f}% of '
         "BLS's published US000 private-sector figures. They differ at all because the county file only covers "
         f'{national.employment_coverage_pct.min():.0f}–{national.employment_coverage_pct.max():.0f}% of official '
         'jobs. Two kinds of jobs are missing: (1) counties BLS suppresses for confidentiality (disclosure_code '
-        '"N"), and (2) "statewide, county unknown" XX999 jobs, which we drop with the 000/999 filter. '
+        '"N"), and (2) "statewide, county unknown" XX999 jobs, which the 000/999 filter removes. '
         f'In {top_industry}, {top.unknown_county_jobs:,.0f} of the {top.excluded_jobs:,.0f} missing jobs are '
         f'XX999 jobs, and the missing jobs average ${top.excluded_jobs_weekly_wage:,.0f}/week. They are mostly '
         'high-paid remote or multi-site positions.')
@@ -218,7 +218,7 @@ def verification_section():
         f'$1/week (median gap ${states.abs_diff.median():.2f}). The large misses are on the left, where coverage '
         f'is low. The largest is {worst.industry} in {worst.state}: only {worst.employment_coverage_pct:.0f}% of '
         f"the state's jobs are in the county file ({worst.suppressed_counties} of its counties are suppressed), "
-        f'so our figure is off by ${worst.difference:+,.0f}/week. '
+        f'so the county-sum estimate is off by ${worst.difference:+,.0f}/week. '
         'The gaps come from which jobs are included, not from the formula.')
 
     return [

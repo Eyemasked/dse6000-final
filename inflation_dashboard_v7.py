@@ -1,4 +1,4 @@
-"""The Kitchen Table: Are Our Paychecks Keeping Up?  (U.S. Labor Market Data Story, BLS data)
+"""Paycheck vs. Price Tag: Are Paychecks Keeping Up with Prices?  (U.S. Labor Market Data Story, BLS data)
 
 Run:  python inflation_dashboard_v7.py   then open http://127.0.0.1:8057
 Data: run `python fetch_dashboard_data.py` first; it fills data/.
@@ -13,12 +13,12 @@ from dashboard.style import HEADER_BG, INDEX_STRING, PAGE_BG, TEXT, tab
 
 app = Dash(__name__)
 server = app.server  # for gunicorn
-app.title = 'The Kitchen Table'
+app.title = 'Paycheck vs. Price Tag'
 app.index_string = INDEX_STRING
 
 header = html.Div([
-    html.H1('THE KITCHEN TABLE', style={'margin': '0'}),
-    html.H3('Are Our Paychecks Keeping Up?', style={'margin': '8px 0'}),
+    html.H1('PAYCHECK VS. PRICE TAG', style={'margin': '0'}),
+    html.H3('Are Paychecks Keeping Up with Prices?', style={'margin': '8px 0'}),
     html.P('U.S. Labor Market Data Story | BLS data'),
 ], style={'background': HEADER_BG, 'padding': '24px', 'borderRadius': '12px'})
 
@@ -26,7 +26,7 @@ tabs = dcc.Tabs([
     tab('Overview', overview.layout()),
     tab('Cost of Living', cost_of_living.layout()),
     tab('Paychecks', paychecks.layout()),
-    tab('Where We Work', where_we_work.layout()),
+    tab('Wages by Place & Job', where_we_work.layout()),
     tab('Budget Planner', [budget_planner.layout()]),
 ], style={'gap': '8px', 'marginTop': '16px', 'flexWrap': 'wrap'})
 

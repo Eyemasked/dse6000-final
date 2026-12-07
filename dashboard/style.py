@@ -8,7 +8,9 @@ PANEL_BG = '#30343b'
 HEADER_BG = '#203547'
 TEXT = '#f0f3f7'
 MUTED = '#8a96a3'
-INPUT_TEXT = '#172b3a'
+INPUT_TEXT = '#172b3a'   # dark text, used on light-blue selected tabs
+INPUT_BG = '#1b1e23'
+BORDER = '#4a525c'
 
 # Okabe-Ito colorblind-safe colors used for hand-built charts.
 BLUE = '#56B4E9'
@@ -28,7 +30,7 @@ px.defaults.template = 'plotly_dark'
 px.defaults.color_discrete_sequence = SERIES_COLORS
 
 PANEL = {'background': PANEL_BG, 'padding': '16px', 'marginBottom': '16px', 'borderRadius': '10px'}
-WHITE_INPUT = {'color': INPUT_TEXT, 'backgroundColor': '#ffffff'}
+DARK_INPUT = {'color': TEXT, 'backgroundColor': INPUT_BG}
 
 
 def chart(fig, insight, source=SOURCE):
@@ -91,32 +93,52 @@ def tab(label, children):
     shared = {'borderRadius': '24px', 'padding': '12px'}
     return dcc.Tab(label=label, children=children,
                    style={**shared, 'backgroundColor': PANEL_BG, 'color': TEXT, 'border': '1px solid #66717d'},
-                   selected_style={**shared, 'backgroundColor': '#e9eef4', 'color': HEADER_BG,
-                                   'border': '1px solid #e9eef4', 'fontWeight': 'bold'})
+                   selected_style={**shared, 'backgroundColor': HEADER_BG, 'color': TEXT,
+                                   'border': f'1px solid {BLUE}', 'fontWeight': 'bold',
+                                   'boxShadow': f'inset 0 -3px 0 {BLUE}'})
 
 
-# Page CSS: makes dropdowns and inputs readable on the dark background.
-# Dash 4 uses its own .dash-dropdown / .dash-input elements, which otherwise inherit the
-# page's light text color on a white box (invisible text).
+# Page CSS: dark mode for the whole page, including Dash 4's own dropdown, input and
+# slider elements, which are white by default.
 INDEX_STRING = """<!DOCTYPE html>
 <html>
 <head>
 {%metas%}<title>{%title%}</title>{%favicon%}{%css%}
 <style>
-body { margin: 0; background: #24272c; }
-.dash-dropdown, .dash-dropdown *, [class*="dash-dropdown-content"], [class*="dash-dropdown-content"] *,
-.dash-input, .dash-input * { color: #172b3a !important; }
-.dash-dropdown, .dash-input { background: #fff !important; }
-input.dash-range-slider-input, input.dash-slider-input, .dash-slider-container input { color: #172b3a !important; }
+/* Dark mode everywhere: tells the browser to draw scrollbars and native widgets dark too. */
+:root { color-scheme: dark; }
+body { margin: 0; background: #24272c; color: #f0f3f7; }
+a { color: #56B4E9; }
+
+/* Dash 4 dropdowns: the closed box, the open menu, its search field and options. */
+.dash-dropdown, .dash-dropdown-content, .dash-input, input.dash-range-slider-input,
+input.dash-slider-input, .dash-slider-container input {
+  background: #1b1e23 !important; color: #f0f3f7 !important; border: 1px solid #4a525c !important;
+}
+.dash-dropdown *, .dash-dropdown-content *, .dash-input * { color: #f0f3f7 !important; }
+.dash-dropdown-search, .dash-dropdown-content input {
+  background: #24272c !important; color: #f0f3f7 !important; border: 1px solid #4a525c !important;
+}
+.dash-options-list-option:hover, .dash-options-list-option[aria-selected="true"],
+.dash-options-list-option[data-highlighted] { background: #30343b !important; }
+.dash-dropdown-value-item { background: transparent !important; }
+.dash-input-element { background: transparent !important; color: #f0f3f7 !important; }
+.dash-input-stepper { background: transparent !important; border: none !important; }
+.dash-dropdown:focus-within, .dash-input:focus-within { outline: 2px solid #56B4E9; outline-offset: 1px; }
+
+/* Sliders. */
 .dash-slider-mark { color: #c9d1d9 !important; }
-#metro-min-jobs input { display: none; }  /* its value is a position on the scale, not a job count */
 .dash-slider-track { background: #4a525c !important; }
 .dash-slider-range, .dash-slider-thumb { background: #56B4E9 !important; }
+#metro-min-jobs input { display: none; }  /* its value is a position on the scale, not a job count */
+
+/* Editable budget table cells. */
+#budget-input input { background: #1b1e23 !important; color: #f0f3f7 !important; }
+
 label { display: block; margin: 12px 0 4px; }
 .form-grid { display: grid; gap: 4px 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-button { padding: 10px; border-radius: 6px; cursor: pointer; }
-#budget-income input, #budget-input input { color: #172b3a !important; background: #fff !important; }
-#budget-start, #budget-end { color: #172b3a !important; }
+button { cursor: pointer; }
+details summary { color: #f0f3f7; }
 </style>
 </head>
 <body>
