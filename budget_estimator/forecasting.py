@@ -24,6 +24,35 @@ BASELINE = "Trailing 12-month trend"
 SCHEMA_VERSION = 3
 
 
+def prediction_specification():
+    """Serializable model contract saved with each newly trained report."""
+    return dict(
+        documentation="BUDGET_FORECAST_MODELS.md",
+        targets=list(CATEGORY_METRICS),
+        reference_only=["CPI_All_Items"],
+        frequency="monthly",
+        learned_target="CPI[t] / CPI[t-1] - 1 (fractional monthly change)",
+        forecast_output="Category CPI index levels; recursive monthly path",
+        learned_features=[*(f"lag_{lag}" for lag in LAGS), "month_sin", "month_cos"],
+        feature_definition="Own-category monthly change at t-1, t-3, t-6; sin/cos(2*pi*target_month/12)",
+        requested_outlook_months=12,
+        publication_lag="Forecast from latest common observed month through current month plus 12 months",
+        expense_conversion="Entered current-month expense * forecast future CPI / forecast current-month CPI",
+        models={
+            BASELINE: dict(method="Compound arithmetic mean of last 12 monthly changes", required_index_levels=13),
+            "No price change": dict(method="Hold origin index constant", required_index_levels=1),
+            "3-month trend": dict(method="Compound geometric monthly growth over last 3 months", required_index_levels=4),
+            "6-month trend": dict(method="Compound geometric monthly growth over last 6 months", required_index_levels=7),
+            "Damped 6-month trend": dict(method="6-month geometric rate multiplied by 0.9**step before compounding", required_index_levels=7),
+            "Simple average": dict(method="Equal mean of no-change and 3/6/12-month geometric trend index paths", required_index_levels=13),
+            "Seasonal repeat": dict(method="Repeat monthly changes from 12 months earlier; recurse beyond year one"),
+            "Ridge": dict(method="StandardScaler then Ridge", alpha=10, minimum_training_rows=36),
+            "Random Forest": dict(method="RandomForestRegressor", n_estimators=100, min_samples_leaf=4,
+                                  max_features=0.8, random_state=42, n_jobs=1, minimum_training_rows=36),
+        },
+    )
+
+
 class SimpleForecast:
     """Small price-index benchmarks, fitted exclusively on observed history."""
 
@@ -428,6 +457,7 @@ def train_forecast_bundle(wide, data_sha256):
             fitted[metric] = _fit_model(name, wide[metric], latest)
     report = dict(
         schema_version=SCHEMA_VERSION, data_sha256=data_sha256,
+        prediction_specification=prediction_specification(),
         latest_observation=str(latest.date()), selected_model=label,
         selected_models_by_category=selected, operational_models_by_category=operational,
         operational_fallbacks=fallbacks,

@@ -10,6 +10,8 @@ from budget_estimator.constants import CATEGORY_METRICS, CPI_SERIES
 
 EXPECTED_COLUMNS = {"series_id", "metric", "date", "value"}
 BASELINE_MONTH = pd.Timestamp("2015-12-01")
+QUALITY_RULE_VERSION = 1
+MAX_LAG_MONTHS = 2
 
 
 def validate_cpi_frame(frame, require_recent=False, today=None):
@@ -20,6 +22,8 @@ def validate_cpi_frame(frame, require_recent=False, today=None):
     and wrong series. Reindex absent months in the wide result only: never
     interpolate, forward-fill, clip shocks, or replace missing prices with zero.
     """
+    if frame.columns.duplicated().any():
+        raise ValueError("CPI data contains duplicate column names.")
     missing_columns = EXPECTED_COLUMNS - set(frame.columns)
     if missing_columns:
         raise ValueError(f"CPI data is missing columns: {sorted(missing_columns)}")
@@ -32,6 +36,13 @@ def validate_cpi_frame(frame, require_recent=False, today=None):
     clean["date"] = pd.to_datetime(clean["date"], errors="raise")
     if clean["date"].isna().any():
         raise ValueError("CPI dates must not be missing.")
+    if clean["date"].dt.tz is not None:
+        raise ValueError("CPI dates must be timezone-naive monthly dates.")
+    current_month = (pd.Timestamp.today() if today is None else pd.Timestamp(today)).to_period("M").to_timestamp()
+    if clean["date"].gt(current_month).any():
+        raise ValueError("CPI dates must not be future months.")
+    if clean["value"].map(lambda value: isinstance(value, (bool, np.bool_))).any():
+        raise ValueError("CPI index observations must not be boolean values.")
     original_values = clean["value"].map(
         lambda v: v.strip().replace(",", "") if isinstance(v, str) else v
     ).replace({"": np.nan, "-": np.nan, "–": np.nan, "—": np.nan})
@@ -39,7 +50,7 @@ def validate_cpi_frame(frame, require_recent=False, today=None):
     invalid_values = original_values.notna() & clean["value"].isna()
     if invalid_values.any():
         raise ValueError(f"CPI data contains {int(invalid_values.sum())} nonnumeric values.")
-    if not clean["date"].dt.day.eq(1).all():
+    if not (clean["date"].dt.day.eq(1) & clean["date"].eq(clean["date"].dt.normalize())).all():
         raise ValueError("CPI dates must be monthly start dates.")
     if clean.duplicated(["series_id", "date"]).any():
         raise ValueError("CPI data contains duplicate series/month records.")
@@ -64,10 +75,8 @@ def validate_cpi_frame(frame, require_recent=False, today=None):
         if BASELINE_MONTH not in observations.index or pd.isna(observations.loc[BASELINE_MONTH]):
             raise ValueError(f"{metric} has no valid CPI value for {BASELINE_MONTH:%Y-%m}.")
         if require_recent:
-            current_month = pd.Timestamp.today() if today is None else pd.Timestamp(today)
             freshness_limit = (
-                current_month.to_period("M").to_timestamp()
-                - pd.DateOffset(months=2)
+                current_month - pd.DateOffset(months=MAX_LAG_MONTHS)
             )
             latest = observations.dropna().index.max()
             if latest < freshness_limit:
@@ -91,11 +100,33 @@ def validate_cpi_frame(frame, require_recent=False, today=None):
 
 
 def cpi_quality_report(wide):
-    """Persist refresh-specific missingness instead of date-specific repair rules."""
+    """Describe validated data, including reference series and allowed gaps.
+
+    Call only after validate_cpi_frame succeeds. Missingness is a warning,
+    not a claim that every selected model has sufficient recent history.
+    """
+    coverage = {}
+    for metric in CPI_SERIES.values():
+        values = wide[metric]
+        coverage[metric] = dict(
+            role="prediction_target" if metric in CATEGORY_METRICS else "reference_only",
+            expected_months=len(values), observed_months=int(values.notna().sum()),
+            missing_months=int(values.isna().sum()),
+            first_observed_month=str(values.first_valid_index().date()),
+            latest_observed_month=str(values.last_valid_index().date()),
+        )
     return {
+        "rule_version": QUALITY_RULE_VERSION,
+        "rules_document": "BUDGET_DATA_QUALITY.md",
+        "validation_status": "passed",
+        "baseline_month": str(BASELINE_MONTH.date()),
+        "maximum_publication_lag_months": MAX_LAG_MONTHS,
+        "series_coverage": coverage,
+        "warnings": [f"{metric}: {details['missing_months']} missing monthly observations; no imputation"
+                     for metric, details in coverage.items() if details["missing_months"]],
         "cleanup_policy": "trim identifiers; normalize numeric text and suppression markers; reject invalid values; no imputation",
         "missing_months": {metric: [str(date.date()) for date in wide.index[wide[metric].isna()]]
-                           for metric in CATEGORY_METRICS},
+                           for metric in CPI_SERIES.values()},
         "latest_common_month": str(wide[CATEGORY_METRICS].dropna().index.max().date()),
     }
 

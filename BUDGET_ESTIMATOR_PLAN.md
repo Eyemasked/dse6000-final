@@ -2,6 +2,10 @@
 
 ## Status and purpose
 
+### Data quality and model documentation December 7 2026
+
+The current source quality contract is [BUDGET_DATA_QUALITY.md](BUDGET_DATA_QUALITY.md). Forecast targets, features, candidate methods, selection and operational fallbacks are documented in [BUDGET_FORECAST_MODELS.md](BUDGET_FORECAST_MODELS.md). These describe the current schema-3 implementation and supersede older model descriptions below. New training reports include prediction specifications; quality reports include versioned rules, per-series coverage and missingness warnings. Existing evidence snapshots are preserved.
+
 ### Evidence-backed follow-up
 
 The operator refresh command is now `python fetch_budget_data.py --refresh`: it cleans/validates downloaded data and retrains before publishing a complete matching bundle. No separate manual training step is required. `python fetch_budget_data.py --check-only` checks data and model offline; `python train_budget_forecast.py` explicitly retrains existing local data. See the scripts' docstrings/`--help` and `budget_estimator/pipeline.py` for staging, rollback, writer locking and restart instructions. Restart/rebuild the serving app after successful refresh; startup remains offline.

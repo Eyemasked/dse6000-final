@@ -357,6 +357,11 @@ class ForecastingTests(unittest.TestCase):
         wide = make_wide_history()
 
         bundle, report = train_forecast_bundle(wide, "data-hash")
+        specification = report["prediction_specification"]
+        self.assertEqual(specification["targets"], CATEGORY_METRICS)
+        self.assertNotIn("CPI_All_Items", specification["targets"])
+        self.assertEqual(specification["learned_features"],
+                         ["lag_1", "lag_3", "lag_6", "month_sin", "month_cos"])
         validation_origin = pd.Timestamp(report["validation_origin"])
         test_origin = pd.Timestamp(report["test_origin"])
         latest = pd.Timestamp(report["latest_observation"])
