@@ -1,0 +1,398 @@
+{
+  "checked_at_utc": "20261207T033628Z",
+  "url": "http://127.0.0.1:8051",
+  "source_sha256": "a01149d1d7b0cd033d0c3581129994c50ffa8ae42d8a3a83dbdb9565b7f149cd",
+  "retrieved_at_utc": "2026-12-07T03:33:11.157782+00:00",
+  "latest_common_month": "2026-10-01",
+  "http_status": {
+    "/": 200,
+    "/_dash-layout": 200,
+    "/_dash-update-component": 200
+  },
+  "summary_cards": [
+    {
+      "props": {
+        "children": [
+          {
+            "props": {
+              "children": "Selected monthly expenses"
+            },
+            "type": "Small",
+            "namespace": "dash_html_components"
+          },
+          {
+            "props": {
+              "children": "$2,875.00"
+            },
+            "type": "H3",
+            "namespace": "dash_html_components"
+          }
+        ],
+        "className": "summary-card"
+      },
+      "type": "Div",
+      "namespace": "dash_html_components"
+    },
+    {
+      "props": {
+        "children": [
+          {
+            "props": {
+              "children": "Projected selected expenses \u2014 Jan 2027"
+            },
+            "type": "Small",
+            "namespace": "dash_html_components"
+          },
+          {
+            "props": {
+              "children": "$2,881.63"
+            },
+            "type": "H3",
+            "namespace": "dash_html_components"
+          }
+        ],
+        "className": "summary-card"
+      },
+      "type": "Div",
+      "namespace": "dash_html_components"
+    },
+    {
+      "props": {
+        "children": [
+          {
+            "props": {
+              "children": "Next-month change from current expenses"
+            },
+            "type": "Small",
+            "namespace": "dash_html_components"
+          },
+          {
+            "props": {
+              "children": "+$6.63"
+            },
+            "type": "H3",
+            "namespace": "dash_html_components"
+          }
+        ],
+        "className": "summary-card"
+      },
+      "type": "Div",
+      "namespace": "dash_html_components"
+    },
+    {
+      "props": {
+        "children": [
+          {
+            "props": {
+              "children": "12th-month change from current expenses"
+            },
+            "type": "Small",
+            "namespace": "dash_html_components"
+          },
+          {
+            "props": {
+              "children": "+$80.53"
+            },
+            "type": "H3",
+            "namespace": "dash_html_components"
+          }
+        ],
+        "className": "summary-card"
+      },
+      "type": "Div",
+      "namespace": "dash_html_components"
+    },
+    {
+      "props": {
+        "children": [
+          {
+            "props": {
+              "children": "12-month projected selected expenses"
+            },
+            "type": "Small",
+            "namespace": "dash_html_components"
+          },
+          {
+            "props": {
+              "children": "$35,020.92"
+            },
+            "type": "H3",
+            "namespace": "dash_html_components"
+          }
+        ],
+        "className": "summary-card"
+      },
+      "type": "Div",
+      "namespace": "dash_html_components"
+    },
+    {
+      "props": {
+        "children": [
+          {
+            "props": {
+              "children": "12-month change vs. current monthly expenses \u00d7 12"
+            },
+            "type": "Small",
+            "namespace": "dash_html_components"
+          },
+          {
+            "props": {
+              "children": "+$520.92"
+            },
+            "type": "H3",
+            "namespace": "dash_html_components"
+          }
+        ],
+        "className": "summary-card"
+      },
+      "type": "Div",
+      "namespace": "dash_html_components"
+    },
+    {
+      "props": {
+        "children": [
+          {
+            "props": {
+              "children": "Next-month income minus selected expenses"
+            },
+            "type": "Small",
+            "namespace": "dash_html_components"
+          },
+          {
+            "props": {
+              "children": "$+1,618.37"
+            },
+            "type": "H3",
+            "namespace": "dash_html_components"
+          }
+        ],
+        "className": "summary-card"
+      },
+      "type": "Div",
+      "namespace": "dash_html_components"
+    },
+    {
+      "props": {
+        "children": [
+          {
+            "props": {
+              "children": "12-month income minus selected expenses"
+            },
+            "type": "Small",
+            "namespace": "dash_html_components"
+          },
+          {
+            "props": {
+              "children": "$+18,979.08"
+            },
+            "type": "H3",
+            "namespace": "dash_html_components"
+          }
+        ],
+        "className": "summary-card"
+      },
+      "type": "Div",
+      "namespace": "dash_html_components"
+    },
+    {
+      "props": {
+        "children": [
+          {
+            "props": {
+              "children": "12-month income minus selected expenses and savings target"
+            },
+            "type": "Small",
+            "namespace": "dash_html_components"
+          },
+          {
+            "props": {
+              "children": "$+18,979.08"
+            },
+            "type": "H3",
+            "namespace": "dash_html_components"
+          }
+        ],
+        "className": "summary-card"
+      },
+      "type": "Div",
+      "namespace": "dash_html_components"
+    }
+  ],
+  "category_predictions": [
+    {
+      "category": "Shelter / housing",
+      "current": "$1,500.00",
+      "next_amount": "$1,504.80",
+      "next_change": "+$4.80",
+      "final_amount": "$1,558.57",
+      "final_change": "+$58.57",
+      "annual_change": "+$378.50"
+    },
+    {
+      "category": "Food (broad CPI)",
+      "current": "$600.00",
+      "next_amount": "$601.29",
+      "next_change": "+$1.29",
+      "final_amount": "$615.60",
+      "final_change": "+$15.60",
+      "annual_change": "+$101.03"
+    },
+    {
+      "category": "Electricity",
+      "current": "$150.00",
+      "next_amount": "$150.00",
+      "next_change": "$0.00",
+      "final_amount": "$150.00",
+      "final_change": "$0.00",
+      "annual_change": "$0.00"
+    },
+    {
+      "category": "Gasoline",
+      "current": "$200.00",
+      "next_amount": "$200.00",
+      "next_change": "$0.00",
+      "final_amount": "$200.00",
+      "final_change": "$0.00",
+      "annual_change": "$0.00"
+    },
+    {
+      "category": "Vehicle insurance",
+      "current": "$175.00",
+      "next_amount": "$175.00",
+      "next_change": "$0.00",
+      "final_amount": "$175.00",
+      "final_change": "$0.00",
+      "annual_change": "$0.00"
+    },
+    {
+      "category": "Medical care",
+      "current": "$250.00",
+      "next_amount": "$250.55",
+      "next_change": "+$0.55",
+      "final_amount": "$256.35",
+      "final_change": "+$6.35",
+      "annual_change": "+$41.39"
+    }
+  ],
+  "forecast_status": {
+    "props": {
+      "children": [
+        {
+          "props": {
+            "children": "Forecast method: Category-specific models (backtested)."
+          },
+          "type": "P",
+          "namespace": "dash_html_components"
+        },
+        {
+          "props": {
+            "children": "Historical test mean absolute CPI-change error on matched observations: 0.54 percentage points next month; 4.93 percentage points at month 12. Month-12 scoring covers 6 of 6 categories with complete observations. These category-average scores measure historical accuracy; the test results were not used to choose the method."
+          },
+          "type": "P",
+          "namespace": "dash_html_components"
+        },
+        {
+          "props": {
+            "children": [
+              {
+                "props": {
+                  "children": "Shelter / housing: 3-month trend"
+                },
+                "type": "Li",
+                "namespace": "dash_html_components"
+              },
+              {
+                "props": {
+                  "children": "Food (broad CPI): 3-month trend"
+                },
+                "type": "Li",
+                "namespace": "dash_html_components"
+              },
+              {
+                "props": {
+                  "children": "Electricity: No price change"
+                },
+                "type": "Li",
+                "namespace": "dash_html_components"
+              },
+              {
+                "props": {
+                  "children": "Gasoline: No price change"
+                },
+                "type": "Li",
+                "namespace": "dash_html_components"
+              },
+              {
+                "props": {
+                  "children": "Vehicle insurance: No price change"
+                },
+                "type": "Li",
+                "namespace": "dash_html_components"
+              },
+              {
+                "props": {
+                  "children": "Medical care: Ridge"
+                },
+                "type": "Li",
+                "namespace": "dash_html_components"
+              }
+            ]
+          },
+          "type": "Ul",
+          "namespace": "dash_html_components"
+        },
+        {
+          "props": {
+            "children": "Missing recent observations prevented some selected models from running; affected categories use a disclosed no-price-change fallback. The historical scores evaluate validation-selected methods, not these live fallbacks."
+          },
+          "type": "P",
+          "namespace": "dash_html_components"
+        }
+      ]
+    },
+    "type": "Div",
+    "namespace": "dash_html_components"
+  },
+  "selected_models": {
+    "CPI_Shelter": "3-month trend",
+    "CPI_Food": "3-month trend",
+    "CPI_Electricity": "Trailing 12-month trend",
+    "CPI_Gasoline": "No price change",
+    "CPI_Motor_Vehicle_Insurance": "Simple average",
+    "CPI_Medical_Care": "Ridge"
+  },
+  "operational_models": {
+    "CPI_Shelter": "3-month trend",
+    "CPI_Food": "3-month trend",
+    "CPI_Electricity": "No price change",
+    "CPI_Gasoline": "No price change",
+    "CPI_Motor_Vehicle_Insurance": "No price change",
+    "CPI_Medical_Care": "Ridge"
+  },
+  "fallbacks": {
+    "CPI_Electricity": {
+      "selected": "Trailing 12-month trend",
+      "fallback": "No price change",
+      "reason": "The trend baseline requires 12 complete monthly CPI changes."
+    },
+    "CPI_Motor_Vehicle_Insurance": {
+      "selected": "Simple average",
+      "fallback": "No price change",
+      "reason": "Simple average requires 13 complete recent index levels."
+    }
+  },
+  "test_scores": {
+    "1": {
+      "Category-specific models": 0.54208165821631,
+      "Trailing 12-month trend": 0.5867538194634745,
+      "Previous global Ridge": 0.54676210587282
+    },
+    "12": {
+      "Category-specific models": 4.926535653305112,
+      "Trailing 12-month trend": 6.431754730398532,
+      "Previous global Ridge": 5.231886905783397
+    }
+  },
+  "review_limit": "Browser automation host unavailable; served layout and real HTTP callback reviewed programmatically.",
+  "inputs": "Built-in example amounts; not personal household data"
+}

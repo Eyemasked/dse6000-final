@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-06",
+  "scope": "Automated cleanup and model retraining with each budget data refresh",
+  "tests": {
+    "command": "py -B -m unittest discover -s tests -v",
+    "tests_run": 19,
+    "elapsed_seconds": 13.528,
+    "exit_code": 0,
+    "result": "OK",
+    "new_checks": [
+      "Explicit refresh always trains, even for unchanged source values",
+      "Offline check and cache reuse do not download or retrain",
+      "Failed training preserves all previous data and model files",
+      "Publication failure restores files already replaced",
+      "Writer overlap rejected and lock cleaned after handled errors",
+      "Numeric cleanup retains missing markers and rejects infinities"
+    ]
+  },
+  "real_data_commands": [
+    {"command": "py -B train_budget_forecast.py", "exit_code": 0},
+    {"command": "py -B fetch_budget_data.py --check-only", "exit_code": 0}
+  ],
+  "forecast_scores_unchanged": true,
+  "refresh_network_calls_mocked_in_tests": true,
+  "new_bls_download_performed": false,
+  "deployed": false,
+  "instructions_in_code": [
+    "fetch_budget_data.py module docstring and CLI help",
+    "train_budget_forecast.py module docstring and CLI help",
+    "budget_estimator/data.py validation docstring",
+    "budget_estimator/pipeline.py module and function docstrings",
+    "Generated forecast report execution metadata",
+    "Dockerfile.budget build instructions"
+  ]
+}

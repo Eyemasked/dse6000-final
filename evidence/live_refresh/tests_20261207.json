@@ -1,0 +1,15 @@
+{
+  "local_date": "2026-12-06",
+  "timezone": "America/New_York",
+  "command": "py -B -m unittest discover -s tests -v",
+  "result": "OK",
+  "exit_code": 0,
+  "tests_run": 21,
+  "elapsed_seconds": 13.433,
+  "live_refresh_successful": true,
+  "offline_bundle_check_successful": true,
+  "source_sha256": "a01149d1d7b0cd033d0c3581129994c50ffa8ae42d8a3a83dbdb9565b7f149cd",
+  "local_server_url": "http://127.0.0.1:8051",
+  "browser_visual_review": "Unavailable; actual served layout and HTTP callback verified programmatically",
+  "deployed": false
+}

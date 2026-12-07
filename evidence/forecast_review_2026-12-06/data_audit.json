@@ -1,0 +1,273 @@
+{
+  "source_sha256": "a01149d1d7b0cd033d0c3581129994c50ffa8ae42d8a3a83dbdb9565b7f149cd",
+  "manifest": {
+    "retrieved_at_utc": "2026-12-07T00:34:54.559904+00:00",
+    "start_year": 2015,
+    "end_year": 2026,
+    "latest_common_month": "2026-10-01",
+    "series": {
+      "CUSR0000SA0": "CPI_All_Items",
+      "CUSR0000SAF1": "CPI_Food",
+      "CUSR0000SAH1": "CPI_Shelter",
+      "CUSR0000SAM": "CPI_Medical_Care",
+      "CUSR0000SEHF01": "CPI_Electricity",
+      "CUSR0000SETE": "CPI_Motor_Vehicle_Insurance",
+      "CUSR0000SETB01": "CPI_Gasoline"
+    },
+    "sha256": "a01149d1d7b0cd033d0c3581129994c50ffa8ae42d8a3a83dbdb9565b7f149cd"
+  },
+  "categories": [
+    {
+      "metric": "CPI_Shelter",
+      "missing_months": [
+        "2025-10-01"
+      ],
+      "largest_monthly_changes": [
+        {
+          "month": "2022-10-01",
+          "value": 362.353,
+          "previous": 359.601,
+          "change_pct": 0.7652926437913266
+        },
+        {
+          "month": "2022-12-01",
+          "value": 367.466,
+          "previous": 364.695,
+          "change_pct": 0.759812994420006
+        },
+        {
+          "month": "2023-02-01",
+          "value": 372.636,
+          "previous": 369.911,
+          "change_pct": 0.7366636839672314
+        },
+        {
+          "month": "2022-09-01",
+          "value": 359.601,
+          "previous": 357.048,
+          "change_pct": 0.7150299119446091
+        },
+        {
+          "month": "2022-06-01",
+          "value": 352.616,
+          "previous": 350.204,
+          "change_pct": 0.6887414192870311
+        }
+      ],
+      "test_endpoint_errors": {
+        "Trailing 12-month trend": null,
+        "Ridge": null
+      }
+    },
+    {
+      "metric": "CPI_Food",
+      "missing_months": [
+        "2025-10-01"
+      ],
+      "largest_monthly_changes": [
+        {
+          "month": "2020-04-01",
+          "value": 266.37,
+          "previous": 262.622,
+          "change_pct": 1.42714624060436
+        },
+        {
+          "month": "2022-05-01",
+          "value": 301.755,
+          "previous": 298.339,
+          "change_pct": 1.1450061842400716
+        },
+        {
+          "month": "2022-07-01",
+          "value": 308.193,
+          "previous": 304.834,
+          "change_pct": 1.1019112041307677
+        },
+        {
+          "month": "2022-06-01",
+          "value": 304.834,
+          "previous": 301.755,
+          "change_pct": 1.0203642027472704
+        },
+        {
+          "month": "2022-02-01",
+          "value": 292.899,
+          "previous": 290.077,
+          "change_pct": 0.9728451411177064
+        }
+      ],
+      "test_endpoint_errors": {
+        "Trailing 12-month trend": null,
+        "Ridge": null
+      }
+    },
+    {
+      "metric": "CPI_Electricity",
+      "missing_months": [
+        "2025-10-01"
+      ],
+      "largest_monthly_changes": [
+        {
+          "month": "2022-01-01",
+          "value": 238.942,
+          "previous": 231.993,
+          "change_pct": 2.995348997599079
+        },
+        {
+          "month": "2026-04-01",
+          "value": 306.977,
+          "previous": 300.545,
+          "change_pct": 2.1401121296311665
+        },
+        {
+          "month": "2022-03-01",
+          "value": 242.188,
+          "previous": 237.572,
+          "change_pct": 1.942989914636395
+        },
+        {
+          "month": "2022-07-01",
+          "value": 257.38,
+          "previous": 252.516,
+          "change_pct": 1.9262145765020833
+        },
+        {
+          "month": "2021-10-01",
+          "value": 230.586,
+          "previous": 226.923,
+          "change_pct": 1.6142039370182992
+        }
+      ],
+      "test_endpoint_errors": {
+        "Trailing 12-month trend": null,
+        "Ridge": null
+      }
+    },
+    {
+      "metric": "CPI_Gasoline",
+      "missing_months": [],
+      "largest_monthly_changes": [
+        {
+          "month": "2026-03-01",
+          "value": 335.5,
+          "previous": 276.754,
+          "change_pct": 21.22679347001306
+        },
+        {
+          "month": "2020-04-01",
+          "value": 164.836,
+          "previous": 204.901,
+          "change_pct": -19.553345274059176
+        },
+        {
+          "month": "2022-03-01",
+          "value": 375.953,
+          "previous": 323.33,
+          "change_pct": 16.27532242600438
+        },
+        {
+          "month": "2017-09-01",
+          "value": 228.252,
+          "previous": 203.585,
+          "change_pct": 12.116315052680694
+        },
+        {
+          "month": "2020-06-01",
+          "value": 178.169,
+          "previous": 160.261,
+          "change_pct": 11.174271968850814
+        }
+      ],
+      "test_endpoint_errors": {
+        "Trailing 12-month trend": 34.365526348674756,
+        "Ridge": 29.70538808328458
+      }
+    },
+    {
+      "metric": "CPI_Motor_Vehicle_Insurance",
+      "missing_months": [
+        "2025-10-01",
+        "2025-11-01"
+      ],
+      "largest_monthly_changes": [
+        {
+          "month": "2020-07-01",
+          "value": 560.161,
+          "previous": 512.028,
+          "change_pct": 9.400462474708405
+        },
+        {
+          "month": "2020-05-01",
+          "value": 486.861,
+          "previous": 533.873,
+          "change_pct": -8.805839591063801
+        },
+        {
+          "month": "2020-04-01",
+          "value": 533.873,
+          "previous": 575.743,
+          "change_pct": -7.27234199981589
+        },
+        {
+          "month": "2020-06-01",
+          "value": 512.028,
+          "previous": 486.861,
+          "change_pct": 5.169237215550226
+        },
+        {
+          "month": "2020-09-01",
+          "value": 542.968,
+          "previous": 563.101,
+          "change_pct": -3.575379905203513
+        }
+      ],
+      "test_endpoint_errors": {
+        "Trailing 12-month trend": null,
+        "Ridge": null
+      }
+    },
+    {
+      "metric": "CPI_Medical_Care",
+      "missing_months": [
+        "2025-10-01"
+      ],
+      "largest_monthly_changes": [
+        {
+          "month": "2016-08-01",
+          "value": 469.02,
+          "previous": 464.439,
+          "change_pct": 0.9863512754096693
+        },
+        {
+          "month": "2019-10-01",
+          "value": 506.433,
+          "previous": 501.71,
+          "change_pct": 0.9413804787626434
+        },
+        {
+          "month": "2022-01-01",
+          "value": 534.695,
+          "previous": 531.045,
+          "change_pct": 0.6873240497509814
+        },
+        {
+          "month": "2015-10-01",
+          "value": 450.681,
+          "previous": 447.648,
+          "change_pct": 0.6775412824362004
+        },
+        {
+          "month": "2025-07-01",
+          "value": 584.45,
+          "previous": 580.527,
+          "change_pct": 0.675765296015518
+        }
+      ],
+      "test_endpoint_errors": {
+        "Trailing 12-month trend": null,
+        "Ridge": null
+      }
+    }
+  ],
+  "prior_test_origin": "2025-09-01"
+}

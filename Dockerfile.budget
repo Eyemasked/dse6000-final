@@ -1,0 +1,24 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=8080
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
+
+COPY budget_estimator budget_estimator
+COPY budget_main.py fetch_budget_data.py fetch_bls_data.py fetch_bls_data_expanded.py ./
+COPY data/bls_budget_cpi.csv data/bls_budget_cpi_manifest.json \
+     data/bls_budget_forecast.pkl data/bls_budget_forecast_report.json ./data/
+
+# Prepare locally with: python fetch_budget_data.py --refresh
+# This offline build check validates the matching data AND forecast bundle.
+RUN python fetch_budget_data.py --check-only
+
+EXPOSE 8080
+
+CMD ["sh", "-c", "gunicorn --bind :${PORT:-8080} --workers 1 --threads 8 --timeout 0 budget_main:server"]

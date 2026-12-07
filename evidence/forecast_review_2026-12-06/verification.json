@@ -1,0 +1,124 @@
+{
+  "source_sha256": "a01149d1d7b0cd033d0c3581129994c50ffa8ae42d8a3a83dbdb9565b7f149cd",
+  "report_sha256": "343a0c2f4eb10302c4972b95573ebd7fa4a4f7fa54c22b5d5544f316889355bb",
+  "code_sha256": {
+    "budget_estimator/forecasting.py": "15caa0ed0f14715705b7453244b96ccd0b2b19db36c5408c71ca77630c2a6bc1",
+    "budget_estimator/app.py": "96c9f5670995ce12b60bb4143d81cb10a1e76d02ebeb9765cdca2db58c3f6111",
+    "tests/test_budget_estimator.py": "e799a9a0114f8fb6d4c774bc5ee85ccb76d2e5236b7ce1242544d2446e43273f",
+    "train_budget_forecast.py": "f0cc695fe8b06f9e2edf85c8d041b582dffc9398d12b5c546b7b860300a51f8f"
+  },
+  "http": {
+    "/": 200,
+    "/_dash-layout": 200
+  },
+  "callback_summary_cards": 9,
+  "publication_bridge_months": 2,
+  "selected": {
+    "CPI_Shelter": "3-month trend",
+    "CPI_Food": "3-month trend",
+    "CPI_Electricity": "Trailing 12-month trend",
+    "CPI_Gasoline": "No price change",
+    "CPI_Motor_Vehicle_Insurance": "Simple average",
+    "CPI_Medical_Care": "Ridge"
+  },
+  "operational": {
+    "CPI_Shelter": "3-month trend",
+    "CPI_Food": "3-month trend",
+    "CPI_Electricity": "No price change",
+    "CPI_Gasoline": "No price change",
+    "CPI_Motor_Vehicle_Insurance": "No price change",
+    "CPI_Medical_Care": "Ridge"
+  },
+  "fallbacks": {
+    "CPI_Electricity": {
+      "selected": "Trailing 12-month trend",
+      "fallback": "No price change",
+      "reason": "The trend baseline requires 12 complete monthly CPI changes."
+    },
+    "CPI_Motor_Vehicle_Insurance": {
+      "selected": "Simple average",
+      "fallback": "No price change",
+      "reason": "Simple average requires 13 complete recent index levels."
+    }
+  },
+  "scores": {
+    "1": {
+      "Category-specific models": 0.54208165821631,
+      "Trailing 12-month trend": 0.5867538194634745,
+      "Previous global Ridge": 0.54676210587282
+    },
+    "12": {
+      "Category-specific models": 4.926535653305112,
+      "Trailing 12-month trend": 6.431754730398532,
+      "Previous global Ridge": 5.231886905783397
+    }
+  },
+  "coverage": {
+    "1": {
+      "Category-specific models": 68,
+      "Trailing 12-month trend": 68,
+      "Previous global Ridge": 68
+    },
+    "12": {
+      "Category-specific models": 67,
+      "Trailing 12-month trend": 67,
+      "Previous global Ridge": 67
+    }
+  },
+  "category_errors": {
+    "1": {
+      "Category-specific models": {
+        "CPI_Shelter": 0.05862115435622186,
+        "CPI_Food": 0.10416513961426711,
+        "CPI_Electricity": 0.4780302990650192,
+        "CPI_Gasoline": 1.956147306834057,
+        "CPI_Motor_Vehicle_Insurance": 0.4775403949590115,
+        "CPI_Medical_Care": 0.17798565446928352
+      },
+      "Trailing 12-month trend": {
+        "CPI_Shelter": 0.0793775420701006,
+        "CPI_Food": 0.10483736341332675,
+        "CPI_Electricity": 0.4780302990650192,
+        "CPI_Gasoline": 2.0827510720963005,
+        "CPI_Motor_Vehicle_Insurance": 0.6109757040825463,
+        "CPI_Medical_Care": 0.16455093605355353
+      },
+      "Previous global Ridge": {
+        "CPI_Shelter": 0.06629248379016764,
+        "CPI_Food": 0.12928550581516873,
+        "CPI_Electricity": 0.4497652502697554,
+        "CPI_Gasoline": 1.8684532712088695,
+        "CPI_Motor_Vehicle_Insurance": 0.5887904696836753,
+        "CPI_Medical_Care": 0.17798565446928352
+      }
+    },
+    "12": {
+      "Category-specific models": {
+        "CPI_Shelter": 0.4845003225753915,
+        "CPI_Food": 0.513717986869978,
+        "CPI_Electricity": 2.412362864489022,
+        "CPI_Gasoline": 19.77119830482496,
+        "CPI_Motor_Vehicle_Insurance": 5.669977185877175,
+        "CPI_Medical_Care": 0.7074572551941398
+      },
+      "Trailing 12-month trend": {
+        "CPI_Shelter": 0.9202005708044616,
+        "CPI_Food": 0.36385963597827986,
+        "CPI_Electricity": 2.412362864489022,
+        "CPI_Gasoline": 25.050626807477183,
+        "CPI_Motor_Vehicle_Insurance": 9.07057671851017,
+        "CPI_Medical_Care": 0.7729017851320781
+      },
+      "Previous global Ridge": {
+        "CPI_Shelter": 0.674466373593014,
+        "CPI_Food": 0.4714331124790825,
+        "CPI_Electricity": 1.514840999183759,
+        "CPI_Gasoline": 19.28786379477229,
+        "CPI_Motor_Vehicle_Insurance": 8.735259899478104,
+        "CPI_Medical_Care": 0.7074572551941398
+      }
+    }
+  },
+  "uncertainty_text": "P('Historical forecast error for a basket with your entered amounts: Next month: $4.26 mean absolute error across 9 held-out forecast origin(s). These are historical errors, not prediction intervals or guaranteed limits. Full-year error is unavailable for the publication-lag-adjusted horizon. ')",
+  "note": "Smoke uses built-in illustrative amounts, never personal budget inputs. Before and after headline errors use different coverage; compare new methods with baseline and previous Ridge on matched observations in scores."
+}

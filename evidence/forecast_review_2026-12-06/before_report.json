@@ -1,0 +1,594 @@
+{
+  "schema_version": 2,
+  "selection_basis": "Validation only; reserved test results do not change selection",
+  "metric_definition": "Mean absolute endpoint cumulative CPI change error in percentage points",
+  "validation_origins": [
+    "2023-04-01",
+    "2023-10-01",
+    "2024-04-01"
+  ],
+  "data_sha256": "a01149d1d7b0cd033d0c3581129994c50ffa8ae42d8a3a83dbdb9565b7f149cd",
+  "latest_observation": "2026-10-01",
+  "validation_origin": "2024-04-01",
+  "validation_one_month_window_end": "2025-04-01",
+  "test_origin": "2025-09-01",
+  "test_one_month_window_end": "2026-09-01",
+  "horizon_months": 12,
+  "validation_mae_percentage_points": {
+    "Trailing 12-month trend": 4.858533314647606,
+    "Ridge": 4.207059271393724,
+    "Random Forest": 4.5538383324456815,
+    "Seasonal repeat": 4.8791943791689425
+  },
+  "validation_mae_by_category": {
+    "Trailing 12-month trend": {
+      "CPI_Shelter": 1.9810172744702277,
+      "CPI_Food": 2.3562301901678926,
+      "CPI_Electricity": 2.3207283839675443,
+      "CPI_Gasoline": 11.009100367036654,
+      "CPI_Motor_Vehicle_Insurance": 9.568495352700301,
+      "CPI_Medical_Care": 1.9156283195430168
+    },
+    "Ridge": {
+      "CPI_Shelter": 0.494007481494374,
+      "CPI_Food": 0.8371575555007634,
+      "CPI_Electricity": 1.3226271996463461,
+      "CPI_Gasoline": 12.959105587538161,
+      "CPI_Motor_Vehicle_Insurance": 8.949735646167449,
+      "CPI_Medical_Care": 0.6797221580152465
+    },
+    "Random Forest": {
+      "CPI_Shelter": 1.0520747072975938,
+      "CPI_Food": 1.0758968700327924,
+      "CPI_Electricity": 2.854098730719741,
+      "CPI_Gasoline": 6.6218664158101745,
+      "CPI_Motor_Vehicle_Insurance": 14.598693121579013,
+      "CPI_Medical_Care": 1.120400149234772
+    },
+    "Seasonal repeat": {
+      "CPI_Shelter": 1.980286587517736,
+      "CPI_Food": 2.353442707725558,
+      "CPI_Electricity": 2.3084031581160236,
+      "CPI_Gasoline": 11.151541874956322,
+      "CPI_Motor_Vehicle_Insurance": 9.56080914719292,
+      "CPI_Medical_Care": 1.920682799505095
+    }
+  },
+  "test_mae_percentage_points": {
+    "Trailing 12-month trend": 34.365526348674756,
+    "Ridge": 29.70538808328458
+  },
+  "test_mae_by_category": {
+    "Trailing 12-month trend": {
+      "CPI_Gasoline": 34.365526348674756
+    },
+    "Ridge": {
+      "CPI_Gasoline": 29.70538808328458
+    }
+  },
+  "validation_mae_percentage_points_by_horizon": {
+    "1": {
+      "Trailing 12-month trend": 0.6195326261893627,
+      "Ridge": 0.5600251411196715,
+      "Random Forest": 0.5964242339306156,
+      "Seasonal repeat": 1.1053963673593843
+    },
+    "12": {
+      "Trailing 12-month trend": 4.858533314647606,
+      "Ridge": 4.207059271393724,
+      "Random Forest": 4.5538383324456815,
+      "Seasonal repeat": 4.8791943791689425
+    }
+  },
+  "validation_mae_by_category_by_horizon": {
+    "1": {
+      "Trailing 12-month trend": {
+        "CPI_Electricity": 0.5227624506943881,
+        "CPI_Food": 0.08299437475901376,
+        "CPI_Gasoline": 2.0328230255174202,
+        "CPI_Medical_Care": 0.15311231272623163,
+        "CPI_Motor_Vehicle_Insurance": 0.8436287896040978,
+        "CPI_Shelter": 0.08187480383502477
+      },
+      "Ridge": {
+        "CPI_Electricity": 0.5118600369147566,
+        "CPI_Food": 0.09677188728604198,
+        "CPI_Gasoline": 1.8626867525039301,
+        "CPI_Medical_Care": 0.16016242353633267,
+        "CPI_Motor_Vehicle_Insurance": 0.6610326727016641,
+        "CPI_Shelter": 0.06763707377530441
+      },
+      "Random Forest": {
+        "CPI_Electricity": 0.4595489637126822,
+        "CPI_Food": 0.12794731752987878,
+        "CPI_Gasoline": 1.8452251747131443,
+        "CPI_Medical_Care": 0.16999928576221235,
+        "CPI_Motor_Vehicle_Insurance": 0.905262684548593,
+        "CPI_Shelter": 0.07056197731718321
+      },
+      "Seasonal repeat": {
+        "CPI_Electricity": 0.7462077289016054,
+        "CPI_Food": 0.13244526283823777,
+        "CPI_Gasoline": 4.130852185094794,
+        "CPI_Medical_Care": 0.19533821284093236,
+        "CPI_Motor_Vehicle_Insurance": 1.269359062570131,
+        "CPI_Shelter": 0.1581757519106053
+      }
+    },
+    "12": {
+      "Trailing 12-month trend": {
+        "CPI_Shelter": 1.9810172744702277,
+        "CPI_Food": 2.3562301901678926,
+        "CPI_Electricity": 2.3207283839675443,
+        "CPI_Gasoline": 11.009100367036654,
+        "CPI_Motor_Vehicle_Insurance": 9.568495352700301,
+        "CPI_Medical_Care": 1.9156283195430168
+      },
+      "Ridge": {
+        "CPI_Shelter": 0.494007481494374,
+        "CPI_Food": 0.8371575555007634,
+        "CPI_Electricity": 1.3226271996463461,
+        "CPI_Gasoline": 12.959105587538161,
+        "CPI_Motor_Vehicle_Insurance": 8.949735646167449,
+        "CPI_Medical_Care": 0.6797221580152465
+      },
+      "Random Forest": {
+        "CPI_Shelter": 1.0520747072975938,
+        "CPI_Food": 1.0758968700327924,
+        "CPI_Electricity": 2.854098730719741,
+        "CPI_Gasoline": 6.6218664158101745,
+        "CPI_Motor_Vehicle_Insurance": 14.598693121579013,
+        "CPI_Medical_Care": 1.120400149234772
+      },
+      "Seasonal repeat": {
+        "CPI_Shelter": 1.980286587517736,
+        "CPI_Food": 2.353442707725558,
+        "CPI_Electricity": 2.3084031581160236,
+        "CPI_Gasoline": 11.151541874956322,
+        "CPI_Motor_Vehicle_Insurance": 9.56080914719292,
+        "CPI_Medical_Care": 1.920682799505095
+      }
+    }
+  },
+  "validation_one_month_observation_count": {
+    "Trailing 12-month trend": 72,
+    "Ridge": 72,
+    "Random Forest": 72,
+    "Seasonal repeat": 72
+  },
+  "test_mae_percentage_points_by_horizon": {
+    "1": {
+      "Trailing 12-month trend": 5.469491907674102,
+      "Ridge": 5.195880940158808
+    },
+    "12": {
+      "Trailing 12-month trend": 34.365526348674756,
+      "Ridge": 29.70538808328458
+    }
+  },
+  "test_mae_by_category_by_horizon": {
+    "1": {
+      "Trailing 12-month trend": {
+        "CPI_Gasoline": 5.469491907674102
+      },
+      "Ridge": {
+        "CPI_Gasoline": 5.195880940158808
+      }
+    },
+    "12": {
+      "Trailing 12-month trend": {
+        "CPI_Gasoline": 34.365526348674756
+      },
+      "Ridge": {
+        "CPI_Gasoline": 29.70538808328458
+      }
+    }
+  },
+  "test_one_month_observation_count": {
+    "Trailing 12-month trend": 12,
+    "Ridge": 12
+  },
+  "test_diagnostics": {
+    "Trailing 12-month trend": [
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 1,
+        "month": "2025-10-01",
+        "actual_change_pct": -1.3065724119747268,
+        "predicted_change_pct": -0.016333427168979675
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 2,
+        "month": "2025-11-01",
+        "actual_change_pct": 1.3903042136693022,
+        "predicted_change_pct": -0.032664186529529626
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 3,
+        "month": "2025-12-01",
+        "actual_change_pct": 1.0478945905692871,
+        "predicted_change_pct": -0.048992278517390186
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 4,
+        "month": "2026-01-01",
+        "actual_change_pct": -2.177383149598444,
+        "predicted_change_pct": -0.06531770356823507
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 5,
+        "month": "2026-02-01",
+        "actual_change_pct": -1.3910168247475596,
+        "predicted_change_pct": -0.0816404621176714
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 6,
+        "month": "2026-03-01",
+        "actual_change_pct": 19.540508376743215,
+        "predicted_change_pct": -0.09796055460121744
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 7,
+        "month": "2026-04-01",
+        "actual_change_pct": 26.039521410399846,
+        "predicted_change_pct": -0.11427798145434709
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 8,
+        "month": "2026-05-01",
+        "actual_change_pct": 34.91865544541754,
+        "predicted_change_pct": -0.1305927431124565
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 9,
+        "month": "2026-06-01",
+        "actual_change_pct": 21.849368270279122,
+        "predicted_change_pct": -0.14690484001085302
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 10,
+        "month": "2026-07-01",
+        "actual_change_pct": 18.370044680714592,
+        "predicted_change_pct": -0.1632142725847774
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 11,
+        "month": "2026-08-01",
+        "actual_change_pct": 22.985626634551636,
+        "predicted_change_pct": -0.17952104126941482
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 12,
+        "month": "2026-09-01",
+        "actual_change_pct": 34.169701202174885,
+        "predicted_change_pct": -0.19582514649987282
+      }
+    ],
+    "Ridge": [
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 1,
+        "month": "2025-10-01",
+        "actual_change_pct": -1.3065724119747268,
+        "predicted_change_pct": 1.4395820922167069
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 2,
+        "month": "2025-11-01",
+        "actual_change_pct": 1.3903042136693022,
+        "predicted_change_pct": 2.2946028688612286
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 3,
+        "month": "2025-12-01",
+        "actual_change_pct": 1.0478945905692871,
+        "predicted_change_pct": 2.8154000747637298
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 4,
+        "month": "2026-01-01",
+        "actual_change_pct": -2.177383149598444,
+        "predicted_change_pct": 3.227675088092541
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 5,
+        "month": "2026-02-01",
+        "actual_change_pct": -1.3910168247475596,
+        "predicted_change_pct": 3.4020690580252255
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 6,
+        "month": "2026-03-01",
+        "actual_change_pct": 19.540508376743215,
+        "predicted_change_pct": 3.357122656803413
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 7,
+        "month": "2026-04-01",
+        "actual_change_pct": 26.039521410399846,
+        "predicted_change_pct": 3.281698018597079
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 8,
+        "month": "2026-05-01",
+        "actual_change_pct": 34.91865544541754,
+        "predicted_change_pct": 3.2409725958998603
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 9,
+        "month": "2026-06-01",
+        "actual_change_pct": 21.849368270279122,
+        "predicted_change_pct": 3.3053119718683854
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 10,
+        "month": "2026-07-01",
+        "actual_change_pct": 18.370044680714592,
+        "predicted_change_pct": 3.522263265618575
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 11,
+        "month": "2026-08-01",
+        "actual_change_pct": 22.985626634551636,
+        "predicted_change_pct": 3.9157473246138386
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 12,
+        "month": "2026-09-01",
+        "actual_change_pct": 34.169701202174885,
+        "predicted_change_pct": 4.464313118890306
+      }
+    ]
+  },
+  "test_one_month_diagnostics": {
+    "Trailing 12-month trend": [
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 1,
+        "month": "2025-10-01",
+        "actual_change_pct": -1.3065724119747268,
+        "predicted_change_pct": -0.016333427168979675
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-10-01",
+        "horizon": 1,
+        "month": "2025-11-01",
+        "actual_change_pct": 2.7325797589091483,
+        "predicted_change_pct": -0.11135792422818369
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-11-01",
+        "horizon": 1,
+        "month": "2025-12-01",
+        "actual_change_pct": -0.33771436603879934,
+        "predicted_change_pct": 0.10596953916741647
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-12-01",
+        "horizon": 1,
+        "month": "2026-01-01",
+        "actual_change_pct": -3.191830718726074,
+        "predicted_change_pct": -0.25368711547730793
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-01-01",
+        "horizon": 1,
+        "month": "2026-02-01",
+        "actual_change_pct": 0.803869647091382,
+        "predicted_change_pct": -0.6227186102918281
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-02-01",
+        "horizon": 1,
+        "month": "2026-03-01",
+        "actual_change_pct": 21.22679347001306,
+        "predicted_change_pct": -0.45610461062208785
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-03-01",
+        "horizon": 1,
+        "month": "2026-04-01",
+        "actual_change_pct": 5.4366616989567795,
+        "predicted_change_pct": 1.6283299846241217
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-04-01",
+        "horizon": 1,
+        "month": "2026-05-01",
+        "actual_change_pct": 7.044722112285862,
+        "predicted_change_pct": 2.2785467083169975
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-05-01",
+        "horizon": 1,
+        "month": "2026-06-01",
+        "actual_change_pct": -9.68679026039191,
+        "predicted_change_pct": 3.0431924945213407
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-06-01",
+        "horizon": 1,
+        "month": "2026-07-01",
+        "actual_change_pct": -2.855430142113591,
+        "predicted_change_pct": 2.227273750098613
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-07-01",
+        "horizon": 1,
+        "month": "2026-08-01",
+        "actual_change_pct": 3.8992820914167003,
+        "predicted_change_pct": 2.091934273168339
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-08-01",
+        "horizon": 1,
+        "month": "2026-09-01",
+        "actual_change_pct": 9.093806222459143,
+        "predicted_change_pct": 2.279935428461677
+      }
+    ],
+    "Ridge": [
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-09-01",
+        "horizon": 1,
+        "month": "2025-10-01",
+        "actual_change_pct": -1.3065724119747268,
+        "predicted_change_pct": 1.4395820922167069
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-10-01",
+        "horizon": 1,
+        "month": "2025-11-01",
+        "actual_change_pct": 2.7325797589091483,
+        "predicted_change_pct": 0.13781618789892036
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-11-01",
+        "horizon": 1,
+        "month": "2025-12-01",
+        "actual_change_pct": -0.33771436603879934,
+        "predicted_change_pct": 0.9647396652875839
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2025-12-01",
+        "horizon": 1,
+        "month": "2026-01-01",
+        "actual_change_pct": -3.191830718726074,
+        "predicted_change_pct": 0.25452992380576855
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-01-01",
+        "horizon": 1,
+        "month": "2026-02-01",
+        "actual_change_pct": 0.803869647091382,
+        "predicted_change_pct": -0.7735808536853295
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-02-01",
+        "horizon": 1,
+        "month": "2026-03-01",
+        "actual_change_pct": 21.22679347001306,
+        "predicted_change_pct": 0.11136749284563763
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-03-01",
+        "horizon": 1,
+        "month": "2026-04-01",
+        "actual_change_pct": 5.4366616989567795,
+        "predicted_change_pct": 5.493103841479163
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-04-01",
+        "horizon": 1,
+        "month": "2026-05-01",
+        "actual_change_pct": 7.044722112285862,
+        "predicted_change_pct": 1.5571844019322656
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-05-01",
+        "horizon": 1,
+        "month": "2026-06-01",
+        "actual_change_pct": -9.68679026039191,
+        "predicted_change_pct": 1.6143632692372956
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-06-01",
+        "horizon": 1,
+        "month": "2026-07-01",
+        "actual_change_pct": -2.855430142113591,
+        "predicted_change_pct": -2.429407024858443
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-07-01",
+        "horizon": 1,
+        "month": "2026-08-01",
+        "actual_change_pct": 3.8992820914167003,
+        "predicted_change_pct": -1.096541368159254
+      },
+      {
+        "metric": "CPI_Gasoline",
+        "origin": "2026-08-01",
+        "horizon": 1,
+        "month": "2026-09-01",
+        "actual_change_pct": 9.093806222459143,
+        "predicted_change_pct": 1.792824126893744
+      }
+    ]
+  },
+  "test_path_mae_percentage_points": {
+    "Trailing 12-month trend": 15.511104888547097,
+    "Ridge": 14.033508319335914
+  },
+  "selected_model": "Ridge",
+  "ml_model_accepted": true,
+  "candidate_accepted": true
+}
