@@ -11,8 +11,18 @@ the chosen model does on places it has never seen.
 Leakage guards: payroll (total_annual_wages) is excluded because weekly wage is
 derived from it, and the train/test split is by county, so no county appears
 on both sides.
+
+Startup speed: cross-validation trains each model 5 extra times (~10 s on one CPU).
+Its fold scores are saved to data/model_cv_cache.json, keyed by a fingerprint of the
+training data, model settings, folds and scikit-learn version; any change recomputes
+them. Delete the file to force a fresh run.
 """
+import hashlib
+import json
 from dataclasses import dataclass
+from pathlib import Path
+
+import sklearn
 
 import numpy as np
 import pandas as pd
@@ -28,6 +38,8 @@ CATEGORICAL = ['state_fips', 'industry']
 NUMERIC = ['annual_avg_emplvl', 'workers_per_estab']
 FEATURES = CATEGORICAL + NUMERIC
 TARGET = 'annual_avg_wkly_wage'
+N_FOLDS = 5
+CV_CACHE = Path(__file__).resolve().parent.parent / 'data' / 'model_cv_cache.json'
 
 
 def _preprocessing():
@@ -62,6 +74,44 @@ class WageModels:
         return self.fitted[self.winner].predict(row)[0]
 
 
+def _fingerprint(X, y, groups, name, pipeline):
+    """Everything that determines a model's CV scores, hashed."""
+    hasher = hashlib.sha256()
+    for frame in (X, y, groups):
+        hasher.update(pd.util.hash_pandas_object(frame, index=True).values.tobytes())
+    # Every (nested) setting except the estimator objects themselves, whose settings are listed anyway.
+    settings = sorted((key, repr(value)) for key, value in pipeline.get_params(deep=True).items()
+                      if not hasattr(value, 'get_params'))
+    hasher.update(repr((name, settings, N_FOLDS, sklearn.__version__)).encode())
+    return hasher.hexdigest()
+
+
+def _load_cv_cache():
+    try:
+        return json.loads(CV_CACHE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_cv_cache(cache):
+    try:
+        CV_CACHE.write_text(json.dumps(cache, indent=2))
+    except OSError:
+        pass   # read-only filesystem: just recompute next time
+
+
+def _cross_validated_rmse(name, pipeline, X, y, groups, cache):
+    """Fold RMSEs for one model, from the cache when nothing relevant has changed."""
+    key = _fingerprint(X, y, groups, name, pipeline)
+    if cache.get(name, {}).get('key') == key:
+        return np.array(cache[name]['fold_rmse']), True
+    # Folds also split by county, so a county is never in both a fold's training and validation part.
+    fold_rmse = -cross_val_score(pipeline, X, y, groups=groups, cv=GroupKFold(n_splits=N_FOLDS),
+                                 scoring='neg_root_mean_squared_error')
+    cache[name] = {'key': key, 'fold_rmse': fold_rmse.tolist()}
+    return fold_rmse, False
+
+
 def train_and_compare(county_wages):
     X = county_wages[FEATURES]
     y = county_wages[TARGET]
@@ -73,15 +123,14 @@ def train_and_compare(county_wages):
     assert not set(county_wages.area_fips.iloc[train]) & set(county_wages.area_fips.iloc[test])
     print(f'Train: {len(train):,} | Test: {len(test):,}')
 
-    # Folds also split by county, so a county is never in both a fold's training and validation part.
-    folds = GroupKFold(n_splits=5)
     train_groups = county_wages.area_fips.iloc[train]
 
-    fitted, predictions, scores = {}, {}, []
+    cache = _load_cv_cache()
+    fitted, predictions, scores, reused = {}, {}, [], []
     for name, estimator in _candidate_models().items():
         pipeline = Pipeline([('prep', _preprocessing()), ('model', estimator)])
-        cv_rmse = -cross_val_score(pipeline, X_train, y_train, groups=train_groups, cv=folds,
-                                   scoring='neg_root_mean_squared_error')
+        cv_rmse, from_cache = _cross_validated_rmse(name, pipeline, X_train, y_train, train_groups, cache)
+        reused.append(from_cache)
         pipeline.fit(X_train, y_train)
         predicted = pipeline.predict(X_test)
         fitted[name], predictions[name] = pipeline, predicted
@@ -91,6 +140,9 @@ def train_and_compare(county_wages):
                        'Test MAE': mean_absolute_error(y_test, predicted),
                        'Test RMSE': np.sqrt(mean_squared_error(y_test, predicted)),
                        'Test R²': r2_score(y_test, predicted)})
+    if not all(reused):
+        _save_cv_cache(cache)
+    print('Cross-validation scores:', 'reused from cache' if all(reused) else 'computed and cached')
     metrics = pd.DataFrame(scores).sort_values('CV RMSE (training, 5-fold)').reset_index(drop=True)
     winner = metrics.loc[0, 'Model']
     print(f'Selected model: {winner} (lowest cross-validated RMSE on the training counties).')
