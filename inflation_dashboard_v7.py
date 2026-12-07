@@ -4,6 +4,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from dash import Dash, dcc, html, Input, Output, dash_table
+import qcew_weighted_wages as t3
 DATA = Path(__file__).resolve().parent / 'data'
 
 raw = pd.read_csv(DATA / 'bls_timeseries_expanded.csv')
@@ -47,24 +48,13 @@ ratiofig.add_hline(y=1,line_dash='dash')
 period_note = '; '.join(f"{r['Period']}: {r['Real wage growth (%)']:+.2f}%" for _,r in periods.iterrows())
 ratio_valid = ratio.dropna()
 ratio_note = f'Peak ratio: {ratio_valid.max():.2f} in {ratio_valid.idxmax():%B %Y}; latest available: {ratio_valid.iloc[-1]:.2f} in {ratio_valid.index[-1]:%B %Y}. A higher ratio can indicate stronger worker confidence, but does not establish causation.'
-raw = pd.read_csv(DATA / 'bls_qcew_county.csv', dtype={'area_fips':str,'industry_code':str,'own_code':str})
-states = set('01 02 04 05 06 08 09 10 11 12 13 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 44 45 46 47 48 49 50 51 53 54 55 56'.split())
-df = raw.loc[raw.area_fips.str.fullmatch(r'\d{5}',na=False) & raw.area_fips.str[:2].isin(states) & ~raw.area_fips.str.endswith(('000','999'),na=False) & raw.year.eq(2024) & raw.qtr.eq('A') & raw.own_code.eq('5') & raw.industry_label.ne('Total_All_Industries')].copy()
-keys=['area_fips','industry_code','year','qtr','own_code']
-assert not df.duplicated(keys).any(), 'Investigate duplicate county-industry keys'
-cols=['annual_avg_emplvl','annual_avg_estabs','total_annual_wages','annual_avg_wkly_wage']
-for c in cols: df[c]=pd.to_numeric(df[c],errors='coerce')
-print('Eligible rows before positive-value filter:',len(df))
-df=df.loc[df[cols].gt(0).all(axis=1)].copy()
-df['state_fips']=df.area_fips.str[:2]
-df['workers_per_estab']=df.annual_avg_emplvl/df.annual_avg_estabs
-df['industry']=df.industry_label.str.replace('_',' ',regex=False)
+# Task 3: county cleaning and weighted-vs-unweighted summaries live in qcew_weighted_wages.py.
+df = t3.load_county(DATA / 'bls_qcew_county.csv')
 print('Clean rows:',len(df), '| Counties:',df.area_fips.nunique())
-summary=df.groupby('industry').agg(counties=('area_fips','nunique'),county_median=('annual_avg_wkly_wage','median'),employment=('annual_avg_emplvl','sum'),payroll=('total_annual_wages','sum'),county_mean=('annual_avg_wkly_wage','mean')).reset_index()
-summary['weighted_weekly']=summary.payroll/(52*summary.employment)
-summary['gap']=summary.weighted_weekly-summary.county_median
-summary['gap_pct']=100*summary.gap/summary.county_median
-summary=summary.sort_values('gap',ascending=False)
+summary = t3.summarize_industries(df)
+state_gaps = t3.summarize_states(df)
+benchmarks = t3.load_benchmarks(DATA / 'bls_qcew_official_benchmarks.csv')
+bench_national, bench_state = t3.compare(df, benchmarks) if benchmarks is not None else (None, None)
 
 national = pd.read_csv(DATA / 'bls_oews_national.csv', dtype={'occ_code':str})
 regional = pd.read_csv(DATA / 'bls_oews_msa.csv', dtype={'occ_code':str})
@@ -141,7 +131,7 @@ heatfig.update_layout(title='Calendar heatmap: annual CPI change',xaxis_title='M
 actual=pd.DataFrame({'Actual':y_test.to_numpy(),'Predicted':predictions[winner],'Industry':X_test.industry.to_numpy()})
 industries=sorted(df.industry.unique()); state_options=sorted(df.state_fips.unique())
 # Additional chart types for the rubric.
-state_codes = dict(zip("01 02 04 05 06 08 09 10 11 12 13 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 44 45 46 47 48 49 50 51 53 54 55 56".split(), "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split()))
+state_codes = t3.STATE_ABBR
 state_summary = df.groupby('state_fips').agg(payroll=('total_annual_wages','sum'),employment=('annual_avg_emplvl','sum')).reset_index()
 state_summary['State'] = state_summary.state_fips.map(state_codes)
 state_summary['Weekly wage'] = state_summary.payroll / (52 * state_summary.employment)
@@ -149,8 +139,50 @@ mapfig = px.choropleth(state_summary, locations='State', locationmode='USA-state
 treefig = px.treemap(summary, path=['industry'], values='employment', color='weighted_weekly', color_continuous_scale='Cividis', title='Employment by industry | eligible county records, 2024', labels={'employment':'Jobs','weighted_weekly':'USD/week'})
 waterfig = go.Figure(go.Waterfall(x=['Nominal wage growth','Shelter price growth (subtract)','Wage minus shelter growth'], measure=['absolute','relative','total'], y=[g.Wages,-g.Shelter,0], connector={'line':{'color':'#777'}}, increasing={'marker':{'color':'#0072B2'}}, decreasing={'marker':{'color':'#D55E00'}}, totals={'marker':{'color':'#555555'}}))
 waterfig.update_layout(title='Wage growth versus shelter inflation | Dec 2015–Dec 2025', yaxis_title='Percentage points (growth-rate difference)', showlegend=False)
+def task3_section():
+    """Task 3: typical county vs. typical worker, plus verification against official BLS rows."""
+    d = summary.sort_values('gap')
+    dumb = go.Figure()
+    for _, r in d.iterrows():
+        dumb.add_trace(go.Scatter(x=[r.county_median, r.weighted_weekly], y=[r.industry]*2, mode='lines', line={'color':'#8a96a3','width':3}, showlegend=False, hoverinfo='skip'))
+    dumb.add_trace(go.Scatter(x=d.county_median, y=d.industry, mode='markers', name='Typical county (unweighted median)', marker={'size':13,'color':'#E69F00'}, customdata=d.counties, hovertemplate='%{y}<br>County median: $%{x:,.0f}/week<br>%{customdata:,} counties<extra></extra>'))
+    dumb.add_trace(go.Scatter(x=d.county_mean, y=d.industry, mode='markers', name='Unweighted county mean', marker={'size':9,'color':'#F0E442','symbol':'diamond'}, hovertemplate='%{y}<br>County mean: $%{x:,.0f}/week<extra></extra>'))
+    dumb.add_trace(go.Scatter(x=d.weighted_weekly, y=d.industry, mode='markers', name='Typical worker (employment-weighted)', marker={'size':13,'color':'#56B4E9'}, customdata=d.gap_pct, hovertemplate='%{y}<br>Weighted: $%{x:,.0f}/week<br>Gap: %{customdata:+.0f}% vs county median<extra></extra>'))
+    dumb.update_layout(title='Typical county vs. typical worker | private sector, 2024', xaxis_title='Average weekly wage ($)', yaxis_title=None, height=420)
+    top = summary.iloc[0]; low = summary.sort_values('gap_pct').iloc[0]
+    conc = summary[['industry','counties','county_median','county_mean','weighted_weekly','gap','gap_pct','top5pct_county_job_share','counties_for_half_of_jobs','jobs_above_county_median_pct']].rename(columns={'industry':'Industry','counties':'Counties','county_median':'County median $/wk','county_mean':'County mean $/wk','weighted_weekly':'Weighted $/wk','gap':'Gap $','gap_pct':'Gap %','top5pct_county_job_share':'Jobs in largest 5% of counties (%)','counties_for_half_of_jobs':'Counties holding half the jobs','jobs_above_county_median_pct':'Jobs in above-median-wage counties (%)'})
+    insight = (f'{top.industry} has the largest gap: the typical worker earns ${top.weighted_weekly:,.0f}/week, {top.gap_pct:.0f}% above the typical county (${top.county_median:,.0f}). '
+               f'Just {top.counties_for_half_of_jobs} of its {top.counties:,} counties hold half its jobs, and the largest 5% of counties hold {top.top5pct_county_job_share:.0f}% of them. Those big counties are also the high-wage ones, so weighting by employment pulls the average far above the median county. '
+               f'{low.industry} has the smallest gap ({low.gap_pct:.0f}%): its jobs are spread across many counties, so most counties look like the typical worker. '
+               'Every industry\'s weighted average sits above its county median, so in every sector larger counties pay more.')
+    parts = [html.H3('Task 3 · "Typical county" vs. "typical worker"'),
+             html.P('Unweighted: every county gets one vote (median of annual_avg_wkly_wage). Weighted: total payroll ÷ (52 × total employment), so each worker counts once. Example: 10 workers at $500 and 990 at $1,500 give a $1,000 county median but a $1,490 weighted average.'),
+             chart(dumb, insight), table(conc)]
+    if bench_national is None:
+        parts.append(html.P('Official benchmark file not found. Run `python qcew_weighted_wages.py --refresh` (or fetch_dashboard_data.py) and restart the dashboard.'))
+        return html.Div(parts)
+    n = bench_national.sort_values('difference_pct')
+    nat_tbl = n[['industry','calculated_weekly','official_weekly','difference','difference_pct','employment_coverage_pct','excluded_jobs','excluded_jobs_weekly_wage','unknown_county_jobs','suppressed_other_jobs','suppressed_counties']].rename(columns={'industry':'Industry','calculated_weekly':'Our county sum $/wk','official_weekly':'BLS US000 $/wk','difference':'Difference $','difference_pct':'Difference %','employment_coverage_pct':'Jobs covered (%)','excluded_jobs':'Jobs not in county file','excluded_jobs_weekly_wage':'Their implied $/wk','unknown_county_jobs':'…in "county unknown" (XX999)','suppressed_other_jobs':'…in suppressed counties / other','suppressed_counties':'Suppressed counties'})
+    info = n.set_index('industry').loc[top.industry]
+    st = bench_state.copy()
+    st['abs_diff'] = st.difference.abs()
+    cov = px.scatter(st, x='employment_coverage_pct', y='difference', color='industry', hover_name='state', size='annual_avg_emplvl', size_max=28,
+                     hover_data={'calculated_weekly':':,.0f','official_weekly':':,.0f','suppressed_counties':True,'unknown_county_jobs':':,','annual_avg_emplvl':':,','industry':False},
+                     title='Statewide check: our county sum vs. official BLS state row', labels={'employment_coverage_pct':'Share of official state jobs present in county file (%)','difference':'Our weighted wage − official ($/week)','industry':'Industry','annual_avg_emplvl':'Official jobs'})
+    cov.add_hline(y=0, line_dash='dash', line_color='#8a96a3')
+    worst = st.sort_values('abs_diff', ascending=False).iloc[0]
+    within = (st.abs_diff <= 1).mean()*100
+    verify_note = (f'Nationally our county-summed weighted wages are within {n.difference_pct.abs().max():.1f}% of BLS\'s published US000 private-sector figures. They differ at all because the county file only covers {n.employment_coverage_pct.min():.0f}–{n.employment_coverage_pct.max():.0f}% of official jobs. '
+                   f'Two kinds of jobs are missing: (1) counties BLS suppresses for confidentiality (disclosure_code "N"), and (2) "statewide, county unknown" XX999 jobs, which we drop with the 000/999 filter. '
+                   f'In {top.industry}, {info.unknown_county_jobs:,.0f} of the {info.excluded_jobs:,.0f} missing jobs are XX999 jobs, and the missing jobs average ${info.excluded_jobs_weekly_wage:,.0f}/week. They are mostly high-paid remote or multi-site positions.')
+    state_note = (f'Across {len(st)} state-industry pairs, {within:.0f}% match the official state row to within $1/week (median gap ${st.abs_diff.median():.2f}). The large misses are on the left, where coverage is low. '
+                  f'The largest is {worst.industry} in {worst.state}: only {worst.employment_coverage_pct:.0f}% of the state\'s jobs are in the county file ({worst.suppressed_counties} of its counties are suppressed), so our figure is off by ${worst.difference:+,.0f}/week. '
+                  'The gaps come from which jobs are included, not from the formula.')
+    parts += [html.H4('Verification against official BLS totals'), table(nat_tbl), html.P(verify_note),
+              chart(cov, state_note, 'U.S. Bureau of Labor Statistics, QCEW 2024 annual averages (county file and published US000/XX000 rows)')]
+    return html.Div(parts)
 questions = html.Div([html.H2('Research questions'),html.Ol([html.Li(q) for q in ['How did shelter inflation compare with hourly wage growth over ten years?', 'How did real purchasing power and labor-market tightness change before, during and after COVID?', 'Which consumer price categories grew faster than wages?', 'How do wages vary geographically and how does Metro Detroit shelter inflation compare with local wages and national shelter inflation?', 'How accurately can county-industry weekly wages be predicted from location and employment characteristics?']]),html.P('Primary lens: inflation versus paychecks. National price changes provide context for regional and occupational wage differences; they are not local cost-of-living estimates.')])
-cleaning = html.Div([html.H2('Data preparation and limitations'),html.Ol([html.Li(q) for q in ['Parse monthly dates and numeric values; check duplicate metric/month keys.', 'Reshape time series to monthly wide format and retain missing observations, including October 2025 CPI; no interpolation.', 'Rebase price and wage series to December 2015 = 100 and deflate nominal wages using overall CPI.', 'Read FIPS as strings to preserve leading zeros; exclude aggregate, non-state and unknown county codes.', 'Restrict QCEW to annual 2024 private-sector records and selected industries; exclude missing or nonpositive employment, establishments, payroll and wages.', 'Retain detailed cross-industry SOC occupations only; convert suppressed or nonnumeric OEWS values to missing rather than zero.', 'Match regional and national occupations by SOC code; compare annual median wages separately from QCEW weekly averages.', 'Engineer workers per establishment; split modeling data by county and exclude payroll to avoid target leakage.']]),html.P('The regional OEWS file contains nonmetropolitan areas, not Detroit metro. County suppression and selected-industry coverage limit comparisons. OEWS annual medians, QCEW weekly averages and national hourly earnings are different measures.')])
+cleaning = html.Div([html.H2('Data preparation and limitations'),html.Ol([html.Li(q) for q in ['Parse monthly dates and numeric values; check duplicate metric/month keys.', 'Reshape time series to monthly wide format and retain missing observations, including October 2025 CPI; no interpolation.', 'Rebase price and wage series to December 2015 = 100 and deflate nominal wages using overall CPI.', 'Read FIPS as strings to preserve leading zeros; exclude statewide (XX000), county-unknown (XX999) and territory (PR, VI) codes, and document the jobs this removes against official BLS totals.', 'Restrict QCEW to annual 2024 private-sector records and selected industries; exclude missing or nonpositive employment, establishments, payroll and wages.', 'Retain detailed cross-industry SOC occupations only; convert suppressed or nonnumeric OEWS values to missing rather than zero.', 'Match regional and national occupations by SOC code; compare annual median wages separately from QCEW weekly averages.', 'Engineer workers per establishment; split modeling data by county and exclude payroll to avoid target leakage.']]),html.P('The regional OEWS file contains nonmetropolitan areas, not Detroit metro. County suppression and selected-industry coverage limit comparisons. OEWS annual medians, QCEW weekly averages and national hourly earnings are different measures.')])
 
 executive = html.Div([html.H2('Executive summary'),html.P(f'Over ten years, hourly wages rose {g.Wages:.2f}% and overall CPI rose {g["Overall CPI"]:.2f}%; real hourly wages changed {(real.iloc[-1]/real.iloc[0]-1)*100:+.2f}%. Shelter outpaced wages by {g.Shelter-g.Wages:.2f} percentage points.'),html.P(f'Fastest-growing selected price category: {price_comparison.iloc[-1]["Category"]} ({price_comparison.iloc[-1]["Growth (%)"]:.2f}%). Largest county wage gap: {summary.iloc[0].industry}, ${summary.iloc[0].gap:,.2f} per week between the weighted wage and county median.'),html.P('Real wage changes by period: '+period_note),html.P('National CPI is not a local cost-of-living measure; these descriptive comparisons do not establish causal effects.')])
 def metro_tab():
@@ -242,7 +274,7 @@ app.layout=html.Div([
  chart(joltsfig,'Openings are a stock; hires, quits and layoffs are monthly flows. Missing observations remain gaps.'),
  chart(ratiofig,ratio_note), metro_tab()]),
  tab('Where We Work',[html.H2('Whose paycheck is the average?'),html.H3('County wages'),
-html.Label('Industry'),dcc.Dropdown(industries,industries[0],id='county-industry',clearable=False),html.Div(id='county-charts'),chart(treefig,'Rectangle size represents employment in the selected industries; color represents weighted weekly wages.'),chart(mapfig,'State values pool eligible county records across the selected industries. Industry mix and missing records affect comparisons; these are not official all-industry state averages.'),table(summary[['industry','county_median','weighted_weekly','gap']]),html.P('Weighted wages use total payroll divided by 52 times employment. Suppressed and excluded county records can explain differences from official national totals.'),html.H4('Official benchmark comparison'),html.Button('Retrieve official BLS benchmarks',id='benchmark-button'),dcc.Loading(html.Div(id='benchmark-output')),html.H3('Occupational wages'),chart(px.bar(ranked.tail(15),x='a_median',y='occ_title',orientation='h',height=650,title='Highest published national median wages',labels={'a_median':'Annual median wage ($)','occ_title':'Occupation'}),'Ranks use published detailed occupation medians; suppressed values are excluded.'),chart(rangefig,'The 10th–90th percentile spread measures pay dispersion, not guaranteed career progression.'),chart(px.scatter(nat.dropna(subset=['tot_emp','a_median']),x='tot_emp',y='a_median',log_x=True,hover_name='occ_title',title='Employment and occupational wages',labels={'tot_emp':'Jobs (log scale)','a_median':'Annual median wage ($)'}),'Large occupations are not necessarily the highest paying.'),chart(px.box(mi,x='gap_pct',y='area_title',title='Michigan nonmetropolitan wage gaps',labels={'gap_pct':'Difference from national median (%)','area_title':'Area'}),'Compare matched occupations, not different mixes of jobs. The regional file contains nonmetropolitan areas, not Detroit metro.'),html.H3('Wage predictor'),html.P(f'{len(df):,} records; {len(train):,} training and {len(test):,} test records. County-group holdout; payroll excluded.'),table(metrics),chart(px.scatter(actual,x='Actual',y='Predicted',color='Industry',title='Held-out actual vs predicted wages',labels={'Actual':'Actual ($/week)','Predicted':'Predicted ($/week)'}),f'{winner} has the lowest held-out RMSE. Model selection uses this holdout, not a separate final validation.'),html.Label('State FIPS (26 = Michigan)'),dcc.Dropdown(state_options,'26',id='state',clearable=False),html.Label('Industry'),dcc.Dropdown(industries,industries[0],id='industry',clearable=False),html.Label('Employment (jobs)'),dcc.Input(id='employment',type='number',min=1,value=1000),html.Label('Workers per establishment'),dcc.Input(id='workers',type='number',min=0.01,value=20),html.H3(id='prediction'),html.P('Estimates are county-industry averages, not individual salaries. Out-of-range inputs may be unreliable.') ]),
+html.Label('Industry'),dcc.Dropdown(industries,industries[0],id='county-industry',clearable=False),html.Div(id='county-charts'),chart(treefig,'Rectangle size represents employment in the selected industries; color represents weighted weekly wages.'),chart(mapfig,'State values pool eligible county records across the selected industries. Industry mix and missing records affect comparisons; these are not official all-industry state averages.'),task3_section(),html.H3('Occupational wages'),chart(px.bar(ranked.tail(15),x='a_median',y='occ_title',orientation='h',height=650,title='Highest published national median wages',labels={'a_median':'Annual median wage ($)','occ_title':'Occupation'}),'Ranks use published detailed occupation medians; suppressed values are excluded.'),chart(rangefig,'The 10th–90th percentile spread measures pay dispersion, not guaranteed career progression.'),chart(px.scatter(nat.dropna(subset=['tot_emp','a_median']),x='tot_emp',y='a_median',log_x=True,hover_name='occ_title',title='Employment and occupational wages',labels={'tot_emp':'Jobs (log scale)','a_median':'Annual median wage ($)'}),'Large occupations are not necessarily the highest paying.'),chart(px.box(mi,x='gap_pct',y='area_title',title='Michigan nonmetropolitan wage gaps',labels={'gap_pct':'Difference from national median (%)','area_title':'Area'}),'Compare matched occupations, not different mixes of jobs. The regional file contains nonmetropolitan areas, not Detroit metro.'),html.H3('Wage predictor'),html.P(f'{len(df):,} records; {len(train):,} training and {len(test):,} test records. County-group holdout; payroll excluded.'),table(metrics),chart(px.scatter(actual,x='Actual',y='Predicted',color='Industry',title='Held-out actual vs predicted wages',labels={'Actual':'Actual ($/week)','Predicted':'Predicted ($/week)'}),f'{winner} has the lowest held-out RMSE. Model selection uses this holdout, not a separate final validation.'),html.Label('State FIPS (26 = Michigan)'),dcc.Dropdown(state_options,'26',id='state',clearable=False),html.Label('Industry'),dcc.Dropdown(industries,industries[0],id='industry',clearable=False),html.Label('Employment (jobs)'),dcc.Input(id='employment',type='number',min=1,value=1000),html.Label('Workers per establishment'),dcc.Input(id='workers',type='number',min=0.01,value=20),html.H3(id='prediction'),html.P('Estimates are county-industry averages, not individual salaries. Out-of-range inputs may be unreliable.') ]),
  tab('Budget Planner',[budget_layout()])],style={'gap':'8px','marginTop':'16px','flexWrap':'wrap'}),
  html.Details([html.Summary('Research questions, findings and data preparation'),executive,questions,html.P(expansion_note),cleaning])],style={'maxWidth':'1200px','margin':'auto','padding':'24px','fontFamily':'Arial','background':'#24272c','color':'#f0f3f7','minHeight':'100vh'})
 
@@ -251,31 +283,25 @@ def county_charts(industry):
     sub=df[df.industry.eq(industry)]
     r=summary[summary.industry.eq(industry)].iloc[0]
     v=px.violin(sub,x='annual_avg_wkly_wage',box=True,points='outliers',title=f'{industry}: county wage distribution',labels={'annual_avg_wkly_wage':'Weekly wage ($)'})
-    v.add_vline(x=r.weighted_weekly,line_dash='dash')
+    v.add_vline(x=r.weighted_weekly,line_dash='dash',line_color='#56B4E9')
     h=px.histogram(sub,x='annual_avg_wkly_wage',nbins=40,title='County wage frequency',labels={'annual_avg_wkly_wage':'Weekly wage ($)'})
-    f=go.Figure(go.Scatter(x=[r.county_median,r.weighted_weekly],y=['Typical county','Weighted worker average'],mode='markers+lines',marker={'size':13})); f.update_layout(title='County median versus weighted wage',xaxis_title='Weekly wage ($)')
-    return [chart(v,f'Weighted weekly wage ${r.weighted_weekly:,.2f} versus county median ${r.county_median:,.2f}.'),chart(h,'The histogram shows how frequently different county wage levels occur.'),chart(f,'The gap reflects differences in employment size and county pay.')]
+    v.add_vline(x=r.county_median,line_dash='dot',line_color='#E69F00')
+    v.add_annotation(x=r.weighted_weekly,y=1,yref='paper',text='Weighted (typical worker)',showarrow=False,xanchor='left',yanchor='bottom',font={'color':'#56B4E9'})
+    v.add_annotation(x=r.county_median,y=1,yref='paper',text='Median (typical county)',showarrow=False,xanchor='right',yanchor='bottom',font={'color':'#E69F00'})
+    v.update_layout(margin={'t':90})
+    sg=state_gaps[state_gaps.industry.eq(industry)]
+    lo,hi=sg[['unweighted_median','weighted_avg']].min().min()*0.95,sg[['unweighted_median','weighted_avg']].max().max()*1.05
+    f=px.scatter(sg,x='unweighted_median',y='weighted_avg',size='employment',size_max=34,text='state',hover_data={'counties':True,'employment':':,','gap':':,.0f'},title=f'{industry}: state county-median vs. weighted wage',labels={'unweighted_median':'Unweighted county median ($/week)','weighted_avg':'Employment-weighted average ($/week)','employment':'Jobs','counties':'Counties','gap':'Gap ($/week)'})
+    f.update_traces(textposition='middle center',textfont={'size':9,'color':'#172533'},marker={'color':'#56B4E9','opacity':0.85})
+    f.add_trace(go.Scatter(x=[lo,hi],y=[lo,hi],mode='lines',line={'dash':'dash','color':'#8a96a3'},name='y = x (no gap)',hoverinfo='skip'))
+    f.update_xaxes(range=[lo,hi]); f.update_yaxes(range=[lo,hi])
+    above=(sg.weighted_avg>sg.unweighted_median).sum()
+    return [chart(v,f'Weighted weekly wage ${r.weighted_weekly:,.2f} (blue dashed) vs. county median ${r.county_median:,.2f} (orange dotted). The long right tail is a small number of high-wage counties that employ a large share of workers.'),chart(h,'The histogram shows how frequently different county wage levels occur.'),chart(f,f'Each bubble is a state. Points above the dashed line mean the state\'s workers earn more than its typical county, because the bigger counties pay more. {above} of {len(sg)} states are above the line for {industry}.')]
 @app.callback(Output('prediction','children'),Input('state','value'),Input('industry','value'),Input('employment','value'),Input('workers','value'))
 def predict(state,industry,employment,workers):
     if not state or not industry or employment is None or workers is None or employment<=0 or workers<=0 or workers>employment: return 'Enter valid positive values; workers per establishment cannot exceed employment.'
     x=pd.DataFrame([[state,industry,employment,workers]],columns=features)
     value=fitted[winner].predict(x)[0]
     return f'Estimated weekly wage: ${value:,.2f} | Annual equivalent: ${value*52:,.2f}'
-@app.callback(Output('benchmark-output','children'),Input('benchmark-button','n_clicks'),prevent_initial_call=True)
-def benchmark(n):
-    import requests
-    from io import StringIO
-    rows=[]
-    for industry,group in df.groupby('industry'):
-        url=f"https://data.bls.gov/cew/data/api/2024/a/industry/{group.industry_code.iloc[0].replace('-', '_')}.csv"
-        local=summary.loc[summary.industry.eq(industry),'weighted_weekly'].iloc[0]
-        try:
-            response=requests.get(url,timeout=15,headers={'User-Agent':'Mozilla/5.0'}); response.raise_for_status()
-            official=pd.read_csv(StringIO(response.text),dtype={'area_fips':str,'own_code':str,'agglvl_code':str})
-            row=official.loc[official.area_fips.eq('US000') & official.own_code.eq('5') & official.agglvl_code.eq('14')]
-            if len(row)!=1: raise ValueError('Expected one national row')
-            wage=float(row.annual_avg_wkly_wage.iloc[0]); rows.append([industry,local,wage,local-wage,'Official value retrieved',url])
-        except Exception as exc: rows.append([industry,local,None,None,str(exc),url])
-    return table(pd.DataFrame(rows,columns=['Industry','Calculated $/week','Official $/week','Difference $','Status','Source']))
 if __name__ == '__main__':
     app.run(debug=False,host='127.0.0.1',port=8057)

@@ -1,4 +1,4 @@
-"""Rebuild the five CSV inputs for inflation_dashboard_v7.py.
+"""Rebuild the six CSV inputs for inflation_dashboard_v7.py.
 
 Place beside the repository's existing fetch_bls_data.py and run:
     python fetch_dashboard_data.py
@@ -29,6 +29,7 @@ from fetch_bls_data import (
     fetch_oews_zip,
     fetch_qcew_counties,
 )
+from qcew_weighted_wages import fetch_official_benchmarks
 
 ROOT = Path(__file__).resolve().parent
 EXTRA_SERIES = {
@@ -145,29 +146,34 @@ def build(output_dir):
     with tempfile.TemporaryDirectory(prefix='.bls-staging-', dir=output_dir) as staging:
         staging = Path(staging)
         with create_session() as session:
-            print('1/5 Fetching expanded national monthly series (2015-2025)...', flush=True)
+            print('1/6 Fetching expanded national monthly series (2015-2025)...', flush=True)
             national = validate_timeseries(
                 fetch_bls_timeseries(all_series, 2015, 2025, session=session),
                 all_series, 'Expanded time series', PRICE_AND_WAGE_METRICS)
             national.to_csv(staging / 'bls_timeseries_expanded.csv', index=False, date_format='%Y-%m-%d')
-            print('2/5 Fetching annual 2024 county employment and wages...', flush=True)
+            print('2/6 Fetching annual 2024 county employment and wages...', flush=True)
             county = validate_qcew(fetch_qcew_counties(2024, 'a', QCEW_INDUSTRIES, session=session))
             county.to_csv(staging / 'bls_qcew_county.csv', index=False)
-            print('3/5 Fetching May 2024 national occupational wages...', flush=True)
+            print('3/6 Fetching May 2024 national occupational wages...', flush=True)
             occupations = validate_oews(fetch_oews_zip('24', 'nat', session=session), regional=False)
             occupations.to_csv(staging / 'bls_oews_national.csv', index=False)
-            print('4/5 Fetching May 2024 regional occupational wages...', flush=True)
+            print('4/6 Fetching May 2024 regional occupational wages...', flush=True)
             regional = validate_oews(fetch_oews_zip('24', 'ma', session=session), regional=True)
             regional.to_csv(staging / 'bls_oews_msa.csv', index=False)
-            print('5/5 Fetching Metro Detroit and U.S. comparison series...', flush=True)
+            print('5/6 Fetching Metro Detroit and U.S. comparison series...', flush=True)
             metro = validate_timeseries(
                 fetch_bls_timeseries(METRO_SERIES, 2015, 2025, session=session),
                 METRO_SERIES, 'Metro comparison', set(METRO_SERIES.values()))
             metro.to_csv(staging / 'bls_metro_detroit_comparison.csv', index=False, date_format='%Y-%m-%d')
+            print('6/6 Fetching official QCEW US000/statewide benchmarks for Task 3...', flush=True)
+            sectors = county.loc[county['industry_label'].ne('Total_All_Industries'), 'industry_code'].unique()
+            benchmarks = fetch_official_benchmarks(sectors, 2024, session=session)
+            benchmarks.to_csv(staging / 'bls_qcew_official_benchmarks.csv', index=False)
         frames = {
             'bls_timeseries_expanded.csv': national, 'bls_qcew_county.csv': county,
             'bls_oews_national.csv': occupations, 'bls_oews_msa.csv': regional,
             'bls_metro_detroit_comparison.csv': metro,
+            'bls_qcew_official_benchmarks.csv': benchmarks,
         }
         for name, frame in frames.items():
             path = staging / name
