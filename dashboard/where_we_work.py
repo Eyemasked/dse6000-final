@@ -11,9 +11,12 @@ import plotly.express as px
 import plotly.graph_objects as go
 from dash import Input, Output, callback, dcc, html
 
+import qcew_weighted_wages as qcew
+
 from . import data
 from .model import train_and_compare
-from .style import BLUE, MUTED, ORANGE, YELLOW, chart, table
+
+from .style import BLUE, MUTED, ORANGE, PANEL_BG, YELLOW, chart, row, subtabs, table
 
 models = train_and_compare(data.county_wages)
 
@@ -25,22 +28,34 @@ WEEKLY_WAGE = {'annual_avg_wkly_wage': 'Weekly wage ($)'}
 # ---------------------------------------------------------------------------
 
 def industry_treemap():
-    return px.treemap(data.industry_gaps, path=['industry'], values='employment', color='weighted_weekly',
+    fig = px.treemap(data.industry_gaps, path=['industry'], values='employment', color='weighted_weekly',
                       color_continuous_scale='Cividis', title='Employment by industry | eligible county records, 2024',
                       labels={'employment': 'Jobs', 'weighted_weekly': 'USD/week'})
+    fig.update_traces(root_color=PANEL_BG)
+    return fig
 
 
 def state_wage_map():
-    return px.choropleth(data.state_wages, locations='State', locationmode='USA-states', scope='usa',
+    fig = px.choropleth(data.state_wages, locations='State', locationmode='USA-states', scope='usa',
                          color='Weekly wage', color_continuous_scale='Cividis',
                          title='Weighted weekly wages by state | selected industries, 2024',
                          labels={'Weekly wage': 'USD/week'}, hover_data={'employment': True})
+    fig.update_geos(bgcolor=PANEL_BG, lakecolor=PANEL_BG, showlakes=False)
+    return fig
 
 
-def county_violin(counties, industry, gaps):
+def wage_axis_range(counties, gaps):
+    """Wage-axis range: from just below the lowest county to the 99th percentile (or the weighted wage,
+    if higher) plus 10%, so a handful of extreme small counties don't squash the chart."""
+    wages = counties.annual_avg_wkly_wage
+    return [wages.min() * 0.9, max(wages.quantile(0.99), gaps.weighted_weekly) * 1.1]
+
+
+def county_violin(counties, industry, gaps, axis_range):
     """County wage distribution with the typical-county and typical-worker values marked."""
     fig = px.violin(counties, x='annual_avg_wkly_wage', box=True, points='outliers',
                     title=f'{industry}: county wage distribution', labels=WEEKLY_WAGE)
+    fig.update_xaxes(range=axis_range)
     fig.add_vline(x=gaps.weighted_weekly, line_dash='dash', line_color=BLUE)
     fig.add_vline(x=gaps.county_median, line_dash='dot', line_color=ORANGE)
     # Weighted is always above the median here, so the labels point away from each other.
@@ -52,9 +67,14 @@ def county_violin(counties, industry, gaps):
     return fig
 
 
-def county_histogram(counties):
-    return px.histogram(counties, x='annual_avg_wkly_wage', nbins=40, title='County wage frequency',
-                        labels=WEEKLY_WAGE)
+def county_histogram(counties, axis_range):
+    fig = px.histogram(counties, x='annual_avg_wkly_wage', title='How many counties pay each wage level',
+                       labels=WEEKLY_WAGE)
+    start, end = axis_range
+    fig.update_traces(xbins={'start': start, 'end': end, 'size': (end - start) / 40})
+    fig.update_xaxes(range=axis_range)
+    fig.update_yaxes(title='Counties')
+    return fig
 
 
 def state_gap_scatter(states, industry):
@@ -82,12 +102,18 @@ def county_charts(industry):
     gaps = data.industry_gaps[data.industry_gaps.industry.eq(industry)].iloc[0]
     states = data.state_gaps[data.state_gaps.industry.eq(industry)]
     states_above = (states.weighted_avg > states.unweighted_median).sum()
+    axis_range = wage_axis_range(counties, gaps)
+    off_scale = counties.loc[counties.annual_avg_wkly_wage > axis_range[1], 'annual_avg_wkly_wage']
+    off_scale_note = (f' {len(off_scale)} small-county outliers (up to ${off_scale.max():,.0f}/week) are beyond the '
+                      'right edge so they do not squash the chart.' if len(off_scale) else '')
     return [
-        chart(county_violin(counties, industry, gaps),
-              f'Weighted weekly wage ${gaps.weighted_weekly:,.2f} (blue dashed) vs. county median '
-              f'${gaps.county_median:,.2f} (orange dotted). The long right tail is a small number of high-wage '
-              'counties that employ a large share of workers.'),
-        chart(county_histogram(counties), 'The histogram shows how frequently different county wage levels occur.'),
+        row(chart(county_violin(counties, industry, gaps, axis_range),
+                  f'Weighted weekly wage ${gaps.weighted_weekly:,.2f} (blue dashed) vs. county median '
+                  f'${gaps.county_median:,.2f} (orange dotted). The right tail is high-wage counties that employ '
+                  'a large share of workers.' + off_scale_note),
+            chart(county_histogram(counties, axis_range),
+                  'Most counties cluster near the median; the few large, high-paying counties sit in the thin '
+                  'right tail.')),
         chart(state_gap_scatter(states, industry),
               "Each bubble is a state. Points above the dashed line mean the state's workers earn more than its "
               f'typical county, because the bigger counties pay more. {states_above} of {len(states)} states are '
@@ -236,7 +262,7 @@ def pay_range_chart():
     """Floating bars from the 10th to the 90th percentile of annual pay."""
     ranges = data.widest_pay_ranges
     fig = go.Figure(go.Bar(y=ranges.occ_title, x=ranges.spread, base=ranges.a_pct10, orientation='h',
-                           customdata=ranges.a_pct90,
+                           customdata=ranges.a_pct90, marker_color=BLUE,
                            hovertemplate='%{y}: $%{base:,.0f} to $%{customdata:,.0f}<extra></extra>'))
     fig.update_layout(title='Widest published occupational pay ranges',
                       xaxis_title='Annual pay ($), 10th–90th percentile', height=650)
@@ -266,6 +292,8 @@ def actual_vs_predicted_scatter():
 
 def predictor_section():
     industries = data.industries
+    state_options = [{'label': f'{qcew.STATE_ABBR[fips]} ({fips})', 'value': fips}
+                     for fips in data.state_fips_options]
     return [
         html.H3('Wage predictor'),
         html.P(f'{len(data.county_wages):,} records; {models.n_train:,} training and {models.n_test:,} test records. '
@@ -274,15 +302,18 @@ def predictor_section():
         chart(actual_vs_predicted_scatter(),
               f'{models.winner} has the lowest held-out RMSE. Model selection uses this holdout, not a separate '
               'final validation.'),
-        html.Label('State FIPS (26 = Michigan)'),
-        dcc.Dropdown(data.state_fips_options, '26', id='state', clearable=False),
-        html.Label('Industry'),
-        dcc.Dropdown(industries, industries[0], id='industry', clearable=False),
-        html.Label('Employment (jobs)'),
-        dcc.Input(id='employment', type='number', min=1, value=1000),
-        html.Label('Workers per establishment'),
-        dcc.Input(id='workers', type='number', min=0.01, value=20),
-        html.H3(id='prediction'),
+        html.H4('Try it: predict a county-industry weekly wage'),
+        html.Div([
+            html.Div([html.Label('State'),
+                      dcc.Dropdown(state_options, '26', id='state', clearable=False)]),
+            html.Div([html.Label('Industry'),
+                      dcc.Dropdown(industries, industries[0], id='industry', clearable=False)]),
+            html.Div([html.Label('Employment in the county-industry (jobs)'),
+                      dcc.Input(id='employment', type='number', min=1, value=1000)]),
+            html.Div([html.Label('Workers per establishment'),
+                      dcc.Input(id='workers', type='number', min=0.01, value=20)]),
+        ], className='form-grid'),
+        html.H3(id='prediction', style={'background': PANEL_BG, 'padding': '16px', 'borderRadius': '10px'}),
         html.P('Estimates are county-industry averages, not individual salaries. Out-of-range inputs may be '
                'unreliable.'),
     ]
@@ -300,28 +331,40 @@ def predict(state, industry, employment, workers):
 
 # ---------------------------------------------------------------------------
 
-def layout():
+def county_section():
     industries = data.industries
     return [
-        html.H2('Whose paycheck is the average?'),
-        html.H3('County wages'),
         html.Label('Industry'),
-        dcc.Dropdown(industries, industries[0], id='county-industry', clearable=False),
+        dcc.Dropdown(industries, industries[0], id='county-industry', clearable=False, style={'maxWidth': '420px'}),
         html.Div(id='county-charts'),
-        chart(industry_treemap(),
-              'Rectangle size represents employment in the selected industries; color represents weighted weekly '
-              'wages.'),
-        chart(state_wage_map(),
-              'State values pool eligible county records across the selected industries. Industry mix and missing '
-              'records affect comparisons; these are not official all-industry state averages.'),
-        task3_section(),
-        html.H3('Occupational wages'),
+        row(chart(industry_treemap(),
+                  'Rectangle size represents employment in the selected industries; color represents weighted '
+                  'weekly wages.'),
+            chart(state_wage_map(),
+                  'State values pool eligible county records across the selected industries. Industry mix and '
+                  'missing records affect comparisons; these are not official all-industry state averages.')),
+    ]
+
+
+def occupations_section():
+    return [
         chart(top_median_bars(), 'Ranks use published detailed occupation medians; suppressed values are excluded.'),
         chart(pay_range_chart(),
               'The 10th–90th percentile spread measures pay dispersion, not guaranteed career progression.'),
-        chart(employment_vs_pay_scatter(), 'Large occupations are not necessarily the highest paying.'),
-        chart(michigan_gap_boxes(),
-              'Compare matched occupations, not different mixes of jobs. The regional file contains '
-              'nonmetropolitan areas, not Detroit metro.'),
-        *predictor_section(),
+        row(chart(employment_vs_pay_scatter(), 'Large occupations are not necessarily the highest paying.'),
+            chart(michigan_gap_boxes(),
+                  'Compare matched occupations, not different mixes of jobs. The regional file contains '
+                  'nonmetropolitan areas, not Detroit metro.')),
+    ]
+
+
+def layout():
+    return [
+        html.H2('Whose paycheck is the average?'),
+        subtabs([
+            ('County wages', county_section()),
+            ('Typical county vs. typical worker', [task3_section()]),
+            ('Occupations', occupations_section()),
+            ('Wage predictor', predictor_section()),
+        ]),
     ]

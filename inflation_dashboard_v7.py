@@ -8,7 +8,7 @@ This file only creates the app and puts the tabs together.
 """
 from dash import Dash, dcc, html
 
-from dashboard import about, budget_planner, cost_of_living, paychecks, where_we_work
+from dashboard import budget_planner, cost_of_living, overview, paychecks, where_we_work
 from dashboard.style import HEADER_BG, INDEX_STRING, PAGE_BG, TEXT, tab
 
 app = Dash(__name__)
@@ -23,13 +23,14 @@ header = html.Div([
 ], style={'background': HEADER_BG, 'padding': '24px', 'borderRadius': '12px'})
 
 tabs = dcc.Tabs([
+    tab('Overview', overview.layout()),
     tab('Cost of Living', cost_of_living.layout()),
     tab('Paychecks', paychecks.layout()),
     tab('Where We Work', where_we_work.layout()),
     tab('Budget Planner', [budget_planner.layout()]),
 ], style={'gap': '8px', 'marginTop': '16px', 'flexWrap': 'wrap'})
 
-app.layout = html.Div([header, tabs, about.layout()],
+app.layout = html.Div([header, tabs],
                       style={'maxWidth': '1200px', 'margin': 'auto', 'padding': '24px', 'fontFamily': 'Arial',
                              'background': PAGE_BG, 'color': TEXT, 'minHeight': '100vh'})
 

@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 from dash import html
 
 from . import data
-from .style import DARK_BLUE, VERMILLION, cards, chart, table
+from .style import DARK_BLUE, VERMILLION, cards, chart, row, subtabs, table
 
 INDEX_LABELS = {'value': 'Index (Dec 2015 = 100)', 'date': 'Month', 'variable': 'Series'}
 
@@ -19,7 +19,9 @@ def period_note():
 # --- National charts --------------------------------------------------------
 
 def price_and_wage_index_line():
-    return px.line(data.indexed, title='Price and wage growth | Dec 2015–Dec 2025', labels=INDEX_LABELS)
+    """Wages against overall prices and shelter (all CPI categories are on the Cost of Living tab)."""
+    return px.line(data.indexed[['Wages', 'Overall CPI', 'Shelter']],
+                   title='Wages vs. overall prices and shelter | Dec 2015–Dec 2025', labels=INDEX_LABELS)
 
 
 def nominal_vs_real_line():
@@ -57,8 +59,10 @@ def jolts_line():
 
 
 def quits_to_layoffs_line():
-    fig = px.line(data.quits_to_layoffs, title='Quits-to-layoffs ratio', labels={'value': 'Ratio', 'date': 'Month'})
+    fig = px.line(data.quits_to_layoffs, title='Quits per layoff or discharge',
+                  labels={'value': 'Ratio', 'date': 'Month'})
     fig.add_hline(y=1, line_dash='dash')
+    fig.update_layout(showlegend=False)
     return fig
 
 
@@ -95,6 +99,7 @@ def metro_detroit_section():
     index_line.update_traces(connectgaps=False)
     growth_bars = px.bar(growth.rename('Growth (%)').rename_axis('Series').reset_index(), x='Series',
                          y='Growth (%)', color='Series', title='Ten-year cumulative growth')
+    growth_bars.update_layout(showlegend=False, xaxis_title=None)
     relative_line = px.line(shelter_vs_wages, title='Shelter growth relative to hourly wage growth',
                             labels=INDEX_LABELS)
     relative_line.update_traces(connectgaps=False)
@@ -110,12 +115,12 @@ def metro_detroit_section():
                f'The local shelter–wage gap was {growth["Detroit shelter"] - growth["Detroit wages"]:.2f} '
                'percentage points.'),
         chart(index_line, 'All four series use a common baseline; missing months remain gaps.'),
-        chart(growth_bars, 'Compare the four cumulative growth rates; differences are percentage points.'),
+        row(chart(growth_bars, 'Compare the four cumulative growth rates; differences are percentage points.'),
+            chart(period_bars_, 'Periods have unequal lengths; changes are cumulative, not annualized.')),
         chart(relative_line,
               f'The relative index ended at {shelter_vs_wages.Detroit.iloc[-1]:.2f} in Detroit and '
               f'{shelter_vs_wages.US.iloc[-1]:.2f} nationally. Above 100 indicates shelter prices grew faster '
               'than wages, not an actual household rent burden.'),
-        chart(period_bars_, 'Periods have unequal lengths; changes are cumulative, not annualized.'),
         html.H3('Data coverage and limitations'),
         table(coverage),
         html.P('Source: BLS public API, not seasonally adjusted. Monthly dates are aligned, nonpositive values '
@@ -126,11 +131,10 @@ def metro_detroit_section():
     ])
 
 
-def layout():
+def wages_vs_prices_section():
     growth = data.growth
     shelter_gap = growth.Shelter - growth.Wages
     return [
-        html.H2('Are earnings keeping up?'),
         cards([('Hourly wage growth', f'{growth.Wages:.2f}%'),
                ('Overall inflation', f'{growth["Overall CPI"]:.2f}%'),
                ('Real wage growth', f'{data.real_wage_growth:+.2f}%')]),
@@ -140,14 +144,28 @@ def layout():
         chart(nominal_vs_real_line(),
               f'Real wages increased {data.real_wage_growth:.2f}% over ten years; '
               'inflation eroded much of nominal growth.'),
-        chart(period_bars(), period_note() + '. Periods have different lengths; changes are cumulative, '
-              'not annualized. Adjacent periods share boundary months.'),
-        table(data.periods),
-        chart(wage_vs_shelter_waterfall(),
-              f'Wage growth minus shelter inflation equals {growth.Wages - growth.Shelter:.2f} percentage '
-              'points. This is a growth-rate difference, not an inflation-adjusted wage calculation.'),
+        row(chart(period_bars(), period_note() + '. Periods have different lengths; changes are cumulative, '
+                  'not annualized. Adjacent periods share boundary months; hover for exact dates.'),
+            chart(wage_vs_shelter_waterfall(),
+                  f'Wage growth minus shelter inflation equals {growth.Wages - growth.Shelter:.2f} percentage '
+                  'points. This is a growth-rate difference, not an inflation-adjusted wage calculation.')),
+    ]
+
+
+def jobs_market_section():
+    return [
         chart(jolts_line(), 'Openings are a stock; hires, quits and layoffs are monthly flows. '
               'Missing observations remain gaps.'),
         chart(quits_to_layoffs_line(), quits_to_layoffs_note()),
-        metro_detroit_section(),
+    ]
+
+
+def layout():
+    return [
+        html.H2('Are earnings keeping up?'),
+        subtabs([
+            ('Wages vs. prices', wages_vs_prices_section()),
+            ('Jobs market', jobs_market_section()),
+            ('Metro Detroit', [metro_detroit_section()]),
+        ]),
     ]

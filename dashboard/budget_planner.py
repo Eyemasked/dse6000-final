@@ -25,6 +25,15 @@ EXPENSES = [
     ('Motor vehicle insurance', 'Motor vehicle insurance', 175, 8),
 ]
 EXPENSE_NAMES = [name for name, *_ in EXPENSES]
+
+
+def _two_lines(label):
+    """'Motor vehicle insurance' -> 'Motor vehicle<br>insurance', so axis labels don't collide."""
+    words = label.split()
+    half = (len(words) + 1) // 2
+    return ' '.join(words[:half]) + '<br>' + ' '.join(words[half:]) if len(words) > 1 else label
+
+
 MONTH_OPTIONS = [{'label': month.strftime('%b %Y'), 'value': month.strftime('%Y-%m-%d')}
                  for month in data.prices_and_wages.index]
 
@@ -114,6 +123,8 @@ def budget(rows, mode, start, end, income):
     contributions = go.Figure(go.Waterfall(x=EXPENSE_NAMES + ['Total difference'],
                                            measure=['relative'] * len(change) + ['total'], y=list(change) + [0]))
     contributions.update_layout(title='Contribution to monthly expense change', yaxis_title='Dollars/month')
+    for fig, names in [(before_after, EXPENSE_NAMES), (contributions, EXPENSE_NAMES + ['Total difference'])]:
+        fig.update_xaxes(tickvals=names, ticktext=[_two_lines(name) for name in names], title_text=None)
 
     if mode == 'history':
         note, source = 'Fixed-basket estimate using national BLS CPI; not actual spending.', 'User inputs and BLS CPI'

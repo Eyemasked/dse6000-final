@@ -1,8 +1,9 @@
-"""Collapsible footer: executive summary, research questions and data-preparation notes."""
+"""Overview tab: introduction, research questions, key findings, a guide to the tabs, and data preparation."""
 from dash import html
 
 from . import data
 from .paychecks import period_note
+from .style import PANEL, cards
 
 RESEARCH_QUESTIONS = [
     'How did shelter inflation compare with hourly wage growth over ten years?',
@@ -30,12 +31,21 @@ CLEANING_STEPS = [
 ]
 
 
+TAB_GUIDE = [
+    ('Cost of Living', 'which consumer prices rose fastest, month by month and year over year'),
+    ('Paychecks', 'nominal vs. real wages, purchasing power by period, the jobs market, and Metro Detroit'),
+    ('Where We Work', 'county wages by industry, typical county vs. typical worker (Task 3), occupations, '
+                      'and the wage predictor (Task 5)'),
+    ('Budget Planner', 'what historical or hypothetical price changes mean for a monthly budget'),
+]
+
+
 def _executive_summary():
     growth = data.growth
     fastest = data.price_comparison.iloc[-1]
     biggest_gap = data.industry_gaps.iloc[0]
     return html.Div([
-        html.H2('Executive summary'),
+        html.H2('Key findings'),
         html.P(f'Over ten years, hourly wages rose {growth.Wages:.2f}% and overall CPI rose '
                f'{growth["Overall CPI"]:.2f}%; real hourly wages changed {data.real_wage_growth:+.2f}%. '
                f'Shelter outpaced wages by {growth.Shelter - growth.Wages:.2f} percentage points.'),
@@ -57,23 +67,38 @@ def _expansion_note():
 
 
 def layout():
-    questions = html.Div([
-        html.H2('Research questions'),
-        html.Ol([html.Li(q) for q in RESEARCH_QUESTIONS]),
+    growth = data.growth
+    intro = html.Div([
+        html.P('Over the last ten years, did American paychecks keep up with the cost of living? This dashboard '
+               'combines four Bureau of Labor Statistics datasets: monthly consumer prices, wages and job '
+               'turnover (2015–2025); 2024 county wages by industry (QCEW); and 2024 occupational wages (OEWS).'),
         html.P('Primary lens: inflation versus paychecks. National price changes provide context for regional and '
                'occupational wage differences; they are not local cost-of-living estimates.'),
     ])
+    headline = cards([('Hourly wage growth, Dec 2015–Dec 2025', f'{growth.Wages:.2f}%'),
+                      ('Overall inflation (CPI)', f'{growth["Overall CPI"]:.2f}%'),
+                      ('Real wage growth', f'{data.real_wage_growth:+.2f}%'),
+                      ('Shelter minus wage growth', f'{growth.Shelter - growth.Wages:+.2f} pp')])
+    guide = html.Div([
+        html.H2('How to use this dashboard'),
+        html.Ul([html.Li([html.B(name), ': ', text]) for name, text in TAB_GUIDE]),
+    ])
+    questions = html.Div([html.H2('Research questions'), html.Ol([html.Li(q) for q in RESEARCH_QUESTIONS])])
     cleaning = html.Div([
         html.H2('Data preparation and limitations'),
         html.Ol([html.Li(step) for step in CLEANING_STEPS]),
         html.P('The regional OEWS file contains nonmetropolitan areas, not Detroit metro. County suppression and '
                'selected-industry coverage limit comparisons. OEWS annual medians, QCEW weekly averages and '
                'national hourly earnings are different measures.'),
-    ])
-    return html.Details([
-        html.Summary('Research questions, findings and data preparation'),
-        _executive_summary(),
-        questions,
         html.P(_expansion_note()),
-        cleaning,
     ])
+    return [
+        html.H2('Introduction'),
+        intro,
+        headline,
+        html.Div(questions, style=PANEL),
+        html.Div(_executive_summary(), style=PANEL),
+        html.Div(guide, style=PANEL),
+        html.Details([html.Summary('Data preparation and limitations (8 steps)', style={'cursor': 'pointer'}),
+                      cleaning], style=PANEL),
+    ]
