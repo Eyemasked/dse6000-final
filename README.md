@@ -1,6 +1,10 @@
-# Dash GCP Template (Google Cloud Run)
+# Paycheck vs. Price Tag
 
-A starter template for building interactive data visualization dashboards with **[Plotly Dash](https://dash.plotly.com/)**, **Pandas**, **Scikit-Learn**, and **Statsmodels**, deployed as a serverless container on **Google Cloud Run**.
+**Are paychecks keeping up with prices?** An interactive dashboard built on U.S. Bureau of Labor Statistics data: ten years of monthly prices and wages (CPI, average hourly earnings, JOLTS, 2015–2025), 2024 county wages by industry (QCEW) and 2024 occupational wages (OEWS).
+
+Built with **[Plotly Dash](https://dash.plotly.com/)**, **Pandas** and **Scikit-Learn** for DSE6000, and deployed as a serverless container on **Google Cloud Run**. The project started from the course's Dash GCP template.
+
+**Tabs:** Overview · Cost of Living · Paychecks · Wages by Place & Job · Budget Planner
 
 > **Deployment Architecture Note:** This project deploys to **Google Cloud Run** (using `Dockerfile`, Cloud Build, and `run.sh`) rather than legacy Google App Engine (`app.yaml`). Do not use `gcloud app deploy` — use `./run.sh` to build and deploy to Cloud Run.
 
@@ -15,8 +19,8 @@ Google Cloud Shell already comes pre-installed with **Python 3**, **Git**, and t
 Open [Google Cloud Shell](https://shell.cloud.google.com/) and run:
 
 ```bash
-git clone https://gitlab.com/mobibootcamp/dash-gcp-template.git
-cd dash-gcp-template
+git clone https://github.com/Eyemasked/dse6000-final.git
+cd dse6000-final
 chmod +x run.sh
 
 # Create and activate a Python virtual environment
@@ -90,8 +94,8 @@ To validate syntax, build the container image in Cloud Build, and deploy to a pu
 In your terminal (or **Git Bash** on Windows), run:
 
 ```bash
-git clone https://gitlab.com/mobibootcamp/dash-gcp-template.git
-cd dash-gcp-template
+git clone https://github.com/Eyemasked/dse6000-final.git
+cd dse6000-final
 chmod +x run.sh
 
 # Create and activate a Python virtual environment (macOS / Linux / WSL):

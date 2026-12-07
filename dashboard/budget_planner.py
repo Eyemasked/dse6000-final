@@ -14,7 +14,7 @@ import plotly.graph_objects as go
 from dash import Input, Output, callback, dash_table, dcc, html
 
 from . import data
-from .style import HEADER_BG, PANEL_BG, TEXT, WHITE_INPUT, INPUT_TEXT, cards, chart
+from .style import BORDER, DARK_INPUT, HEADER_BG, INPUT_BG, PANEL_BG, TEXT, cards, chart
 
 # (expense shown to the user, CPI column in data.prices_and_wages or None, default $/month, default % change)
 EXPENSES = [
@@ -46,11 +46,12 @@ def layout():
                  {'name': 'Future change (%)', 'id': 'rate', 'type': 'numeric', 'editable': True}],
         data=[{'expense': name, 'amount': amount, 'rate': rate} for name, _, amount, rate in EXPENSES],
         editable=True,
-        style_cell={'backgroundColor': PANEL_BG, 'color': 'white', 'padding': '10px'},
-        style_header={'backgroundColor': HEADER_BG, 'color': 'white'},
-        # Editable columns are white so they look like inputs.
-        style_data_conditional=[{'if': {'column_id': col}, 'backgroundColor': '#ffffff', 'color': INPUT_TEXT}
-                                for col in ['amount', 'rate']],
+        style_cell={'backgroundColor': PANEL_BG, 'color': TEXT, 'padding': '10px', 'fontFamily': 'Arial',
+                    'border': f'1px solid {BORDER}'},
+        style_header={'backgroundColor': HEADER_BG, 'color': TEXT, 'fontWeight': 'bold'},
+        # Editable columns look like input boxes: darker, with a blue edge.
+        style_data_conditional=[{'if': {'column_id': col}, 'backgroundColor': INPUT_BG,
+                                 'borderLeft': '3px solid #56B4E9'} for col in ['amount', 'rate']],
         style_table={'overflowX': 'auto'},
     )
     return html.Div([
@@ -58,16 +59,16 @@ def layout():
         html.P('Enter an example or your own amounts. Historical mode estimates a fixed basket using national CPI; '
                'future mode uses your assumptions, not a forecast.'),
         html.Label('Optional monthly take-home income ($)'),
-        dcc.Input(id='budget-income', type='number', min=0, step=0.01, value=4500, debounce=True, style=WHITE_INPUT),
+        dcc.Input(id='budget-income', type='number', min=0, step=0.01, value=4500, debounce=True, style=DARK_INPUT),
         dcc.RadioItems(id='budget-mode',
                        options=[{'label': 'Historical comparison', 'value': 'history'},
                                 {'label': 'Future what-if', 'value': 'future'}],
                        value='future', inline=True, labelStyle={'color': TEXT, 'marginRight': '20px'}),
         html.Div([
             html.Label('Reference month'),
-            dcc.Dropdown(MONTH_OPTIONS, '2025-12-01', id='budget-start', clearable=False, style=WHITE_INPUT),
+            dcc.Dropdown(MONTH_OPTIONS, '2025-12-01', id='budget-start', clearable=False, style=DARK_INPUT),
             html.Label('Comparison month'),
-            dcc.Dropdown(MONTH_OPTIONS, '2015-12-01', id='budget-end', clearable=False, style=WHITE_INPUT),
+            dcc.Dropdown(MONTH_OPTIONS, '2015-12-01', id='budget-end', clearable=False, style=DARK_INPUT),
         ], style={'maxWidth': '500px'}),
         html.P('Dates apply only to historical mode. Gasoline is scenario-only until a separate BLS series is added. '
                'Set gasoline to zero for historical comparisons. Food uses broad food CPI, not grocery-only CPI.'),

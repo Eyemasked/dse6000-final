@@ -42,7 +42,7 @@ CLEANING_STEPS = [
 TAB_GUIDE = [
     ('Cost of Living', 'which consumer prices rose fastest, month by month and year over year'),
     ('Paychecks', 'nominal vs. real wages, purchasing power by period, the jobs market, and Metro Detroit'),
-    ('Where We Work', 'county wages by industry, typical county vs. typical worker (Task 3), occupations, '
+    ('Wages by Place & Job', 'county wages by industry, typical county vs. typical worker (Task 3), occupations, '
                       'and the wage predictor (Task 5)'),
     ('Budget Planner', 'what historical or hypothetical price changes mean for a monthly budget'),
 ]
