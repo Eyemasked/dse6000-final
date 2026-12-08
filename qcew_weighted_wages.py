@@ -16,16 +16,14 @@ bls_qcew_county.csv drops, so the county sum covers less employment than the
 official total. ``compare`` measures that coverage gap and splits it in two.
 
 Usage:
-    python qcew_weighted_wages.py            # report; uses cached benchmarks if present
-    python qcew_weighted_wages.py --refresh  # download official BLS rows first
+    python qcew_weighted_wages.py   # report from the CSVs in data/
 
-The benchmark file (data/bls_qcew_official_benchmarks.csv) is gitignored like
-the other BLS CSVs; fetch_dashboard_data.py also creates it.
+Both input files, including the benchmark file (data/bls_qcew_official_benchmarks.csv),
+come from fetch_bls_data.py.
 """
 from __future__ import annotations
 
 import argparse
-import io
 from pathlib import Path
 
 import pandas as pd
@@ -33,7 +31,6 @@ import pandas as pd
 DATA = Path(__file__).resolve().parent / 'data'
 COUNTY_CSV = DATA / 'bls_qcew_county.csv'
 BENCHMARK_CSV = DATA / 'bls_qcew_official_benchmarks.csv'
-QCEW_URL = 'https://data.bls.gov/cew/data/api/{year}/a/industry/{code}.csv'
 
 # 50 states + DC. QCEW's US000 total excludes Puerto Rico (72) and the Virgin Islands (78).
 STATE_ABBR = dict(zip(
@@ -121,62 +118,6 @@ def summarize_states(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def fetch_official_benchmarks(industry_codes, year: int = 2024, session=None) -> pd.DataFrame:
-    """Download BLS's published US000 and statewide private-sector rows for each industry.
-
-    Also counts suppressed (disclosure_code "N") county rows per state, which explain why
-    county sums fall short of the official totals.
-    """
-    import requests
-    sess = session or requests.Session()
-    frames = []
-    try:
-        for code in sorted(set(industry_codes)):
-            api_code = code.replace('-', '_')
-            url = QCEW_URL.format(year=year, code=api_code)
-            resp = sess.get(url, timeout=60, headers={'User-Agent': 'Mozilla/5.0 (QCEW coursework)'})
-            if resp.status_code != 200 or 'html' in resp.headers.get('Content-Type', '').lower():
-                raise RuntimeError(f'HTTP {resp.status_code} fetching {url}')
-            o = pd.read_csv(io.StringIO(resp.text), dtype={'area_fips': str, 'own_code': str, 'disclosure_code': str})
-            private = o.own_code.eq('5')
-            national = o.loc[private & o.agglvl_code.eq(14) & o.area_fips.eq('US000')].assign(level='national')
-            state = o.loc[private & o.agglvl_code.eq(54) & o.area_fips.str[:2].isin(STATE_ABBR)].assign(level='state')
-            if len(national) != 1:
-                raise ValueError(f'{url}: expected exactly one US000 private row, found {len(national)}')
-            county_level = o.loc[private & o.agglvl_code.eq(74) & o.area_fips.str[:2].isin(STATE_ABBR)]
-            counties = county_level.loc[~county_level.area_fips.str.endswith(('000', '999'))]
-            # XX999 = "statewide, county unknown": real jobs (often remote or multi-site
-            # employers) that are in the state/US totals but cannot be placed in a county.
-            unknown = county_level.loc[county_level.area_fips.str.endswith('999')
-                                       & county_level.disclosure_code.fillna('').ne('N')]
-            suppressed = counties.disclosure_code.eq('N')
-            st_key = counties.area_fips.str[:2]
-            per_state = pd.DataFrame({
-                'suppressed_counties': suppressed.groupby(st_key).sum(),
-                'published_county_rows': suppressed.groupby(st_key).size()})
-            unk = unknown.groupby(unknown.area_fips.str[:2])[['annual_avg_emplvl', 'total_annual_wages']].sum()
-            per_state['unknown_county_jobs'] = unk.annual_avg_emplvl
-            per_state['unknown_county_payroll'] = unk.total_annual_wages
-            per_state = per_state.fillna(0)
-            state = state.join(per_state, on=state.area_fips.str[:2])
-            national = national.assign(**per_state.sum().to_dict())
-            part = pd.concat([national, state])
-            part['industry_code'] = code
-            part['source_url'] = url
-            frames.append(part)
-    finally:
-        if session is None:
-            sess.close()
-    cols = ['industry_code', 'level', 'area_fips', 'disclosure_code', 'annual_avg_emplvl', 'total_annual_wages',
-            'annual_avg_wkly_wage', 'suppressed_counties', 'published_county_rows', 'unknown_county_jobs',
-            'unknown_county_payroll', 'source_url']
-    out = pd.concat(frames, ignore_index=True)[cols]
-    for col in ['suppressed_counties', 'published_county_rows', 'unknown_county_jobs', 'unknown_county_payroll']:
-        out[col] = out[col].fillna(0).astype('int64')
-    out['year'] = year
-    return out
-
-
 def load_benchmarks(path: Path = BENCHMARK_CSV) -> pd.DataFrame | None:
     if not path.exists():
         return None
@@ -229,7 +170,7 @@ def report(df: pd.DataFrame, benchmarks: pd.DataFrame | None) -> None:
              'top5pct_county_job_share', 'counties_for_half_of_jobs', 'top_state', 'top_state_job_share']]
           .round(1).to_string(index=False))
     if benchmarks is None:
-        print(f'\nNo {BENCHMARK_CSV.name}; run with --refresh to verify against official BLS totals.')
+        print(f'\nNo {BENCHMARK_CSV.name}; run fetch_bls_data.py to verify against official BLS totals.')
         return
     national, state = compare(df, benchmarks)
     print('\nVerification against official BLS US000 private-sector rows:')
@@ -247,14 +188,8 @@ def report(df: pd.DataFrame, benchmarks: pd.DataFrame | None) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--refresh', action='store_true', help='download official BLS benchmark rows first')
-    args = parser.parse_args()
-    df = load_county()
-    if args.refresh:
-        bench = fetch_official_benchmarks(df.industry_code.unique())
-        bench.to_csv(BENCHMARK_CSV, index=False)
-        print(f'Saved {BENCHMARK_CSV} ({len(bench):,} rows)\n')
-    report(df, load_benchmarks())
+    parser.parse_args()
+    report(load_county(), load_benchmarks())
 
 
 if __name__ == '__main__':

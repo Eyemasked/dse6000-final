@@ -28,7 +28,7 @@ price_comparison = price_comparison.sort_values('Growth (%)')
 pricefig = px.bar(price_comparison, x='Growth (%)', y='Category', orientation='h', title='Consumer prices versus wage growth | Dec 2015–Dec 2025', hover_data=['Difference vs wages (pp)'])
 pricefig.add_vline(x=g.Wages, line_dash='dash', annotation_text=f'Wages: {g.Wages:.2f}%')
 missing_months = ', '.join(f'{c}: {a[c].isna().sum()}' for c in a.columns)
-expansion_note = f'Expanded BLS time series: {len(raw):,} rows, including medical care, electricity and motor vehicle insurance retrieved by fetch_bls_data_expanded.py. Missing months in the comparison period: {missing_months}. No imputation.' 
+expansion_note = f'Expanded BLS time series: {len(raw):,} rows, including medical care, electricity and motor vehicle insurance retrieved by fetch_bls_data.py. Missing months in the comparison period: {missing_months}. No imputation.' 
 
 # Compare within-period endpoints; periods are descriptive, not causal.
 period_rows = []

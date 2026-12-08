@@ -92,7 +92,7 @@ def metro_detroit_section():
     metro = data.load_metro_detroit()
     if metro is None:
         return html.Div(children=[html.P(
-            'Run `python fetch_dashboard_data.py` to create data/bls_metro_detroit_comparison.csv, '
+            'Run `python fetch_bls_data.py` to create data/bls_metro_detroit_comparison.csv, '
             'then restart the dashboard.')])
 
     indexed = metro.div(metro.iloc[0]).mul(100)
