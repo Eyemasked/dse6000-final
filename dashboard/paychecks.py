@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 from dash import Input, Output, callback, dcc, html
 
 from . import data
-from .style import DARK_BLUE, VERMILLION, cards, chart, row, subtabs, table
+from .style import BLUE, VERMILLION, cards, chart, row, subtabs, table
 
 INDEX_LABELS = {'value': 'Index (Dec 2015 = 100)', 'date': 'Month', 'variable': 'Series'}
 
@@ -44,9 +44,9 @@ def wage_vs_shelter_waterfall():
         measure=['absolute', 'relative', 'total'],
         y=[growth.Wages, -growth.Shelter, 0],
         connector={'line': {'color': '#777'}},
-        increasing={'marker': {'color': DARK_BLUE}},
+        increasing={'marker': {'color': BLUE}},
         decreasing={'marker': {'color': VERMILLION}},
-        totals={'marker': {'color': '#555555'}},
+        totals={'marker': {'color': '#BBBBBB'}},
     ))
     fig.update_layout(title='Wage growth versus shelter inflation | Dec 2015–Dec 2025',
                       yaxis_title='Percentage points (growth-rate difference)', showlegend=False)
