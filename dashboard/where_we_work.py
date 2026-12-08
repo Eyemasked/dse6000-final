@@ -241,8 +241,8 @@ def task3_section():
         table(data.industry_gaps[list(INDUSTRY_GAP_COLUMNS)].rename(columns=INDUSTRY_GAP_COLUMNS)),
     ]
     if data.bench_national is None:
-        parts.append(html.P('Official benchmark file not found. Run `python qcew_weighted_wages.py --refresh` '
-                            '(or fetch_dashboard_data.py) and restart the dashboard.'))
+        parts.append(html.P('Official benchmark file not found. Run `python fetch_bls_data.py` '
+                            'and restart the dashboard.'))
     else:
         parts += verification_section()
     return html.Div(parts)

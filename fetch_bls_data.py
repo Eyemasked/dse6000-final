@@ -1,13 +1,39 @@
+"""Download every BLS dataset the dashboard and analysis scripts use.
+
+Run once after cloning (the CSVs are gitignored):
+    python fetch_bls_data.py                 # writes data/
+    python fetch_bls_data.py --output-dir X  # writes somewhere else
+Optional: set BLS_API_KEY for higher API limits; never put credentials in this file.
+
+Writes, after downloading and validating everything:
+    bls_timeseries_expanded.csv       national CPI categories, wages, JOLTS (2015-2025)
+    bls_qcew_county.csv               2024 annual county employment and wages by industry
+    bls_oews_national.csv             May 2024 national occupational wages
+    bls_oews_msa.csv                  May 2024 metropolitan-area occupational wages
+    bls_metro_detroit_comparison.csv  Metro Detroit vs. U.S. shelter and wages
+    bls_qcew_official_benchmarks.csv  official US000/statewide QCEW rows for Task 3
+    bls_download_receipt.json         retrieval time, row counts and checksums
+
+New BLS downloads may differ from earlier CSVs because of revisions. Missing
+months remain missing: nothing is interpolated or filled.
+"""
+import argparse
+import hashlib
 import io
 import json
 import os
 import re
+import tempfile
 import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
 
 import pandas as pd
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+
+from qcew_weighted_wages import STATE_ABBR
 
 BLS_API_V1 = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
 BLS_API_V2 = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
@@ -87,12 +113,6 @@ def parse_value(raw) -> float | None:
     if text in ("", "-", "–", "—"):
         return None
     return float(text.replace(",", ""))
-
-
-def save_csv(df: pd.DataFrame, out_path: str) -> None:
-    """Write a DataFrame to CSV, creating parent directories if needed."""
-    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-    df.to_csv(out_path, index=False)
 
 
 def fetch_bls_timeseries(
@@ -344,36 +364,238 @@ def fetch_oews_zip(
     return df
 
 
-def main(output_dir: str = "data") -> None:
-    """Download all BLS datasets and save them as CSVs under ``output_dir``."""
-    os.makedirs(output_dir, exist_ok=True)
+# ==============================================================================
+# 4. QCEW official benchmarks: published US000 and statewide rows (Task 3)
+# ==============================================================================
+def fetch_official_benchmarks(industry_codes, year: int = 2024, session=None) -> pd.DataFrame:
+    """Download BLS's published US000 and statewide private-sector rows for each industry.
 
-    with create_session() as session:
-        print("Fetching CPI, CES, Unemployment, and JOLTS time series...")
-        ts_df = fetch_bls_timeseries(SERIES_MAP, start_year=2015, end_year=2025, session=session)
-        ts_path = os.path.join(output_dir, "bls_timeseries.csv")
-        save_csv(ts_df, ts_path)
-        print(f"Saved {ts_path} ({len(ts_df):,} rows)")
+    Also counts suppressed (disclosure_code "N") county rows per state, which explain why
+    county sums fall short of the official totals.
+    """
+    sess = session or create_session()
+    frames = []
+    try:
+        for code in sorted(set(industry_codes)):
+            api_code = code.replace('-', '_')
+            url = f'https://data.bls.gov/cew/data/api/{year}/a/industry/{api_code}.csv'
+            resp = sess.get(url, timeout=60, headers=HEADERS)
+            if resp.status_code != 200 or 'html' in resp.headers.get('Content-Type', '').lower():
+                raise BLSFeedError(f'HTTP {resp.status_code} fetching {url}')
+            o = pd.read_csv(io.StringIO(resp.text), dtype={'area_fips': str, 'own_code': str, 'disclosure_code': str})
+            private = o.own_code.eq('5')
+            national = o.loc[private & o.agglvl_code.eq(14) & o.area_fips.eq('US000')].assign(level='national')
+            state = o.loc[private & o.agglvl_code.eq(54) & o.area_fips.str[:2].isin(STATE_ABBR)].assign(level='state')
+            if len(national) != 1:
+                raise ValueError(f'{url}: expected exactly one US000 private row, found {len(national)}')
+            county_level = o.loc[private & o.agglvl_code.eq(74) & o.area_fips.str[:2].isin(STATE_ABBR)]
+            counties = county_level.loc[~county_level.area_fips.str.endswith(('000', '999'))]
+            # XX999 = "statewide, county unknown": real jobs (often remote or multi-site
+            # employers) that are in the state/US totals but cannot be placed in a county.
+            unknown = county_level.loc[county_level.area_fips.str.endswith('999')
+                                       & county_level.disclosure_code.fillna('').ne('N')]
+            suppressed = counties.disclosure_code.eq('N')
+            st_key = counties.area_fips.str[:2]
+            per_state = pd.DataFrame({
+                'suppressed_counties': suppressed.groupby(st_key).sum(),
+                'published_county_rows': suppressed.groupby(st_key).size()})
+            unk = unknown.groupby(unknown.area_fips.str[:2])[['annual_avg_emplvl', 'total_annual_wages']].sum()
+            per_state['unknown_county_jobs'] = unk.annual_avg_emplvl
+            per_state['unknown_county_payroll'] = unk.total_annual_wages
+            per_state = per_state.fillna(0)
+            state = state.join(per_state, on=state.area_fips.str[:2])
+            national = national.assign(**per_state.sum().to_dict())
+            part = pd.concat([national, state])
+            part['industry_code'] = code
+            part['source_url'] = url
+            frames.append(part)
+    finally:
+        if session is None:
+            sess.close()
+    cols = ['industry_code', 'level', 'area_fips', 'disclosure_code', 'annual_avg_emplvl', 'total_annual_wages',
+            'annual_avg_wkly_wage', 'suppressed_counties', 'published_county_rows', 'unknown_county_jobs',
+            'unknown_county_payroll', 'source_url']
+    out = pd.concat(frames, ignore_index=True)[cols]
+    for col in ['suppressed_counties', 'published_county_rows', 'unknown_county_jobs', 'unknown_county_payroll']:
+        out[col] = out[col].fillna(0).astype('int64')
+    out['year'] = year
+    return out
 
-        print("Fetching QCEW county-level wages...")
-        qcew_df = fetch_qcew_counties(
-            year=2024, quarter="a", industries=QCEW_INDUSTRIES, session=session
-        )
-        qcew_path = os.path.join(output_dir, "bls_qcew_county.csv")
-        save_csv(qcew_df, qcew_path)
-        print(f"Saved {qcew_path} ({len(qcew_df):,} rows)")
 
-        print("Fetching OEWS May 2024 Metro & National occupational wage data...")
-        oews_msa = fetch_oews_zip("24", "ma", session=session)
-        oews_msa_path = os.path.join(output_dir, "bls_oews_msa.csv")
-        save_csv(oews_msa, oews_msa_path)
-        print(f"Saved {oews_msa_path} ({len(oews_msa):,} rows)")
+# ==============================================================================
+# 5. Build data/: download, validate, then replace the CSVs
+# ==============================================================================
+ROOT = Path(__file__).resolve().parent
+EXTRA_SERIES = {
+    'CUSR0000SAM': 'CPI_Medical_Care',
+    'CUSR0000SEHF01': 'CPI_Electricity',
+    'CUSR0000SETE': 'CPI_Motor_Vehicle_Insurance',
+}
+METRO_SERIES = {
+    'CUURS23BSAH1': 'Detroit shelter',
+    'SMU26198200500000003': 'Detroit wages',
+    'CUUR0000SAH1': 'US shelter',
+    'CEU0500000003': 'US wages',
+}
+# These national series are used by version 7's charts.
+REQUIRED_METRICS = {
+    'Avg_Hourly_Earnings_Private', 'CPI_All_Items', 'CPI_Shelter',
+    'CPI_Food', 'CPI_Energy', 'CPI_Medical_Care', 'CPI_Electricity',
+    'CPI_Motor_Vehicle_Insurance', 'JOLTS_Job_Openings_k', 'JOLTS_Hires_k',
+    'JOLTS_Quits_k', 'JOLTS_Layoffs_Discharges_k',
+}
+PRICE_AND_WAGE_METRICS = {
+    'Avg_Hourly_Earnings_Private', 'CPI_All_Items', 'CPI_Shelter',
+    'CPI_Food', 'CPI_Energy', 'CPI_Medical_Care', 'CPI_Electricity',
+    'CPI_Motor_Vehicle_Insurance',
+}
 
-        oews_nat = fetch_oews_zip("24", "nat", session=session)
-        oews_nat_path = os.path.join(output_dir, "bls_oews_national.csv")
-        save_csv(oews_nat, oews_nat_path)
-        print(f"Saved {oews_nat_path} ({len(oews_nat):,} rows)")
+
+def require_columns(frame, columns, label):
+    missing = set(columns) - set(frame.columns)
+    if missing:
+        raise ValueError(f'{label}: missing columns {sorted(missing)}')
+    if frame.empty:
+        raise ValueError(f'{label}: returned no rows')
 
 
-if __name__ == "__main__":
+def validate_timeseries(frame, series_map, label, endpoint_metrics):
+    require_columns(frame, ['series_id', 'metric', 'date', 'value'], label)
+    frame = frame.copy()
+    frame['date'] = pd.to_datetime(frame['date'], errors='raise')
+    frame['value'] = pd.to_numeric(frame['value'], errors='coerce')
+    if frame.duplicated(['date', 'metric']).any():
+        raise ValueError(f'{label}: duplicate metric/month keys')
+    actual = set(zip(frame['series_id'], frame['metric']))
+    if actual != set(series_map.items()):
+        raise ValueError(f'{label}: missing or unexpected series/metric mappings')
+    if not frame['date'].dt.day.eq(1).all():
+        raise ValueError(f'{label}: observations are not monthly start dates')
+    for metric in series_map.values():
+        rows = frame.loc[frame['metric'].eq(metric)]
+        if not rows['value'].notna().any():
+            raise ValueError(f'{label}: {metric} has no numeric observations')
+    for metric in endpoint_metrics:
+        rows = frame.loc[frame['metric'].eq(metric)].set_index('date')['value']
+        for date in (pd.Timestamp('2015-12-01'), pd.Timestamp('2025-12-01')):
+            if date not in rows.index or pd.isna(rows.loc[date]) or rows.loc[date] <= 0:
+                raise ValueError(f'{label}: {metric} missing a positive endpoint at {date.date()}')
+    return frame.sort_values(['metric', 'date']).reset_index(drop=True)
+
+
+def validate_qcew(frame):
+    columns = ['area_fips', 'industry_code', 'industry_label', 'own_code',
+               'year', 'qtr', 'annual_avg_emplvl', 'annual_avg_estabs',
+               'total_annual_wages', 'annual_avg_wkly_wage']
+    require_columns(frame, columns, 'QCEW')
+    frame = frame.copy()
+    frame['area_fips'] = frame['area_fips'].astype(str).str.zfill(5)
+    frame['industry_code'] = frame['industry_code'].astype(str)
+    frame['qtr'] = frame['qtr'].astype(str).str.upper()
+    if not pd.to_numeric(frame['year'], errors='coerce').eq(2024).all() or not frame['qtr'].eq('A').all():
+        raise ValueError('QCEW: expected annual 2024 observations only')
+    keys = ['area_fips', 'industry_code', 'year', 'qtr', 'own_code']
+    if frame.duplicated(keys).any():
+        raise ValueError('QCEW: duplicate county/industry/year/ownership keys')
+    missing = set(QCEW_INDUSTRIES.values()) - set(frame['industry_label'])
+    if missing:
+        raise ValueError(f'QCEW: industries missing: {sorted(missing)}')
+    return frame
+
+
+def validate_oews(frame, regional):
+    columns = ['occ_code', 'occ_title', 'o_group', 'i_group', 'a_median',
+               'tot_emp', 'a_pct10', 'a_pct90']
+    if regional:
+        columns += ['area', 'prim_state']
+    label = 'OEWS regional' if regional else 'OEWS national'
+    require_columns(frame, columns, label)
+    # Match the dashboard's analytical subset; suppressed wages remain missing.
+    detail = frame.loc[frame['o_group'].eq('detailed') & frame['i_group'].eq('cross-industry')]
+    if detail.empty:
+        raise ValueError(f'{label}: no detailed cross-industry occupations')
+    keys = ['area', 'occ_code'] if regional else ['occ_code']
+    if detail.duplicated(keys).any():
+        raise ValueError(f'{label}: duplicate analytical occupation keys')
+    if not pd.to_numeric(detail['a_median'], errors='coerce').gt(0).any():
+        raise ValueError(f'{label}: no usable annual median wages')
+    if regional and not detail['prim_state'].eq('MI').any():
+        raise ValueError(f'{label}: no Michigan observations for the dashboard')
+    # area_type 4 = metropolitan statistical area; 6 = nonmetropolitan area (wrong workbook).
+    if regional and not pd.to_numeric(frame['area_type'], errors='coerce').eq(4).all():
+        raise ValueError(f'{label}: expected metropolitan areas only (area_type 4)')
+    return frame
+
+
+def build(output_dir):
+    """Download and validate everything before replacing any dashboard CSV."""
+    output_dir = Path(output_dir).resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    all_series = {**SERIES_MAP, **EXTRA_SERIES}
+    if not REQUIRED_METRICS.issubset(set(all_series.values())):
+        raise ValueError('SERIES_MAP + EXTRA_SERIES lack required dashboard series')
+    receipt = {'retrieved_at_utc': datetime.now(timezone.utc).isoformat(),
+               'timeseries_years': [2015, 2025], 'qcew_year': 2024,
+               'oews_release': 'May 2024', 'files': []}
+    # fetch_oews_zip picks the metropolitan (MSA_) workbook from the 'ma' archive;
+    # validate_oews checks that. Metro Detroit shelter/wage series come from the API.
+    with tempfile.TemporaryDirectory(prefix='.bls-staging-', dir=output_dir) as staging:
+        staging = Path(staging)
+        with create_session() as session:
+            print('1/6 Fetching expanded national monthly series (2015-2025)...', flush=True)
+            national = validate_timeseries(
+                fetch_bls_timeseries(all_series, 2015, 2025, session=session),
+                all_series, 'Expanded time series', PRICE_AND_WAGE_METRICS)
+            national.to_csv(staging / 'bls_timeseries_expanded.csv', index=False, date_format='%Y-%m-%d')
+            print('2/6 Fetching annual 2024 county employment and wages...', flush=True)
+            county = validate_qcew(fetch_qcew_counties(2024, 'a', QCEW_INDUSTRIES, session=session))
+            county.to_csv(staging / 'bls_qcew_county.csv', index=False)
+            print('3/6 Fetching May 2024 national occupational wages...', flush=True)
+            occupations = validate_oews(fetch_oews_zip('24', 'nat', session=session), regional=False)
+            occupations.to_csv(staging / 'bls_oews_national.csv', index=False)
+            print('4/6 Fetching May 2024 regional occupational wages...', flush=True)
+            regional = validate_oews(fetch_oews_zip('24', 'ma', session=session), regional=True)
+            regional.to_csv(staging / 'bls_oews_msa.csv', index=False)
+            print('5/6 Fetching Metro Detroit and U.S. comparison series...', flush=True)
+            metro = validate_timeseries(
+                fetch_bls_timeseries(METRO_SERIES, 2015, 2025, session=session),
+                METRO_SERIES, 'Metro comparison', set(METRO_SERIES.values()))
+            metro.to_csv(staging / 'bls_metro_detroit_comparison.csv', index=False, date_format='%Y-%m-%d')
+            print('6/6 Fetching official QCEW US000/statewide benchmarks for Task 3...', flush=True)
+            sectors = county.loc[county['industry_label'].ne('Total_All_Industries'), 'industry_code'].unique()
+            benchmarks = fetch_official_benchmarks(sectors, 2024, session=session)
+            benchmarks.to_csv(staging / 'bls_qcew_official_benchmarks.csv', index=False)
+        frames = {
+            'bls_timeseries_expanded.csv': national, 'bls_qcew_county.csv': county,
+            'bls_oews_national.csv': occupations, 'bls_oews_msa.csv': regional,
+            'bls_metro_detroit_comparison.csv': metro,
+            'bls_qcew_official_benchmarks.csv': benchmarks,
+        }
+        for name, frame in frames.items():
+            path = staging / name
+            receipt['files'].append({'name': name, 'rows': len(frame),
+                                     'sha256': hashlib.sha256(path.read_bytes()).hexdigest()})
+        (staging / 'bls_download_receipt.json').write_text(json.dumps(receipt, indent=2), encoding='utf-8')
+        # All downloads passed validation. Each file replacement is atomic;
+        # replacing the complete set is not a multi-file transaction.
+        for name in [*frames, 'bls_download_receipt.json']:
+            os.replace(staging / name, output_dir / name)
+        for item in receipt['files']:
+            print(f"Saved {item['name']}: {item['rows']:,} rows", flush=True)
+    print(f'Complete. Dashboard files are in {output_dir}')
+    print('Fresh BLS revisions may differ from previously downloaded results.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--output-dir', type=Path, default=ROOT / 'data',
+                        help='CSV destination; default is data/ beside this script')
+    args = parser.parse_args()
+    try:
+        build(args.output_dir)
+    except Exception as exc:
+        parser.exit(1, f'Download failed: {exc}\nCheck connectivity and BLS availability/API limits.\n')
+
+
+if __name__ == '__main__':
     main()

@@ -1,7 +1,7 @@
 """Paycheck vs. Price Tag: Are Paychecks Keeping Up with Prices?  (U.S. Labor Market Data Story, BLS data)
 
 Run:  python inflation_dashboard_v7.py   then open http://127.0.0.1:8057
-Data: run `python fetch_dashboard_data.py` first; it fills data/.
+Data: run `python fetch_bls_data.py` first; it fills data/.
 
 Each tab lives in its own module under dashboard/ (see dashboard/__init__.py).
 This file only creates the app and puts the tabs together.

@@ -70,7 +70,7 @@ def _expansion_note():
     window = data.prices_and_wages
     missing = ', '.join(f'{col}: {window[col].isna().sum()}' for col in window.columns)
     return (f'Expanded BLS time series: {len(data.monthly_long):,} rows, including medical care, electricity and '
-            'motor vehicle insurance retrieved by fetch_bls_data_expanded.py. Missing months in the comparison '
+            'motor vehicle insurance retrieved by fetch_bls_data.py. Missing months in the comparison '
             f'period: {missing}. No imputation.')
 
 
