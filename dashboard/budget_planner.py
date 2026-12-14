@@ -14,7 +14,8 @@ import plotly.graph_objects as go
 from dash import Input, Output, callback, dash_table, dcc, html
 
 from . import data
-from .style import BORDER, DARK_INPUT, HEADER_BG, INPUT_BG, PANEL_BG, TEXT, cards, chart
+from .style import (BLUE, BORDER, DARK_INPUT, HEADER_BG, INPUT_BG, MUTED, PANEL_BG, TEXT, VERMILLION, cards,
+                    chart)
 
 # (expense shown to the user, CPI column in data.prices_and_wages or None, default $/month, default % change)
 EXPENSES = [
@@ -65,16 +66,27 @@ def layout():
                                 {'label': 'Future what-if', 'value': 'future'}],
                        value='future', inline=True, labelStyle={'color': TEXT, 'marginRight': '20px'}),
         html.Div([
-            html.Label('Reference month'),
-            dcc.Dropdown(MONTH_OPTIONS, '2025-12-01', id='budget-start', clearable=False, style=DARK_INPUT),
-            html.Label('Comparison month'),
-            dcc.Dropdown(MONTH_OPTIONS, '2015-12-01', id='budget-end', clearable=False, style=DARK_INPUT),
+            html.Label('From month'),
+            dcc.Dropdown(MONTH_OPTIONS, '2015-12-01', id='budget-start', clearable=False, style=DARK_INPUT),
+            html.Label('To month'),
+            dcc.Dropdown(MONTH_OPTIONS, '2025-12-01', id='budget-end', clearable=False, style=DARK_INPUT),
         ], style={'maxWidth': '500px'}),
-        html.P('Dates apply only to historical mode. Gasoline is scenario-only until a separate BLS series is added. '
+        html.P('Historical mode: what your basket at From-month prices would cost at To-month prices. '
+               'Dates apply only to historical mode. Gasoline is scenario-only until a separate BLS series is added. '
                'Set gasoline to zero for historical comparisons. Food uses broad food CPI, not grocery-only CPI.'),
         expense_table,
         html.Div(id='budget-output'),
     ])
+
+
+def _money(value):
+    """-789.82 -> '-$789.82' (not '$-789.82')."""
+    return f'{"-" if value < 0 else ""}${abs(value):,.2f}'
+
+
+def _signed_money(value):
+    """789.82 -> '+$789.82', -789.82 -> '-$789.82'."""
+    return ('+' if value >= 0 else '') + _money(value)
 
 
 def _parse_inputs(rows, mode, income):
@@ -111,18 +123,23 @@ def budget(rows, mode, start, end, income):
 
     adjusted = amounts * (1 + rates / 100)
     change = adjusted - amounts
-    headline = [('Reference expenses', f'${amounts.sum():,.2f}'),
-                ('Adjusted expenses', f'${adjusted.sum():,.2f}'),
-                ('Monthly difference', f'${change.sum():+,.2f}')]
+    headline = [('Reference expenses', _money(amounts.sum())),
+                ('Adjusted expenses', _money(adjusted.sum())),
+                ('Monthly difference', _signed_money(change.sum()))]
     if income is not None:
-        headline.append(('Income remaining after selected expenses', f'${income - adjusted.sum():,.2f}'))
+        headline.append(('Income remaining after selected expenses', _money(income - adjusted.sum())))
 
     before_after = px.bar(pd.DataFrame({'Expense': EXPENSE_NAMES, 'Reference': amounts, 'Adjusted': adjusted}),
                           x='Expense', y=['Reference', 'Adjusted'], barmode='group',
                           title='Monthly expenses before and after',
                           labels={'value': 'Dollars/month', 'variable': 'Basket'})
+    # Higher costs are bad news (vermillion), lower costs good news (blue); the total follows its sign.
     contributions = go.Figure(go.Waterfall(x=EXPENSE_NAMES + ['Total difference'],
-                                           measure=['relative'] * len(change) + ['total'], y=list(change) + [0]))
+                                           measure=['relative'] * len(change) + ['total'], y=list(change) + [0],
+                                           connector={'line': {'color': MUTED}},
+                                           increasing={'marker': {'color': VERMILLION}},
+                                           decreasing={'marker': {'color': BLUE}},
+                                           totals={'marker': {'color': VERMILLION if change.sum() > 0 else BLUE}}))
     contributions.update_layout(title='Contribution to monthly expense change', yaxis_title='Dollars/month')
     for fig, names in [(before_after, EXPENSE_NAMES), (contributions, EXPENSE_NAMES + ['Total difference'])]:
         fig.update_xaxes(tickvals=names, ticktext=[_two_lines(name) for name in names], title_text=None)
