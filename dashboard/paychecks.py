@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 from dash import Input, Output, callback, dcc, html
 
 from . import data
-from .style import BLUE, VERMILLION, cards, chart, row, subtabs, table
+from .style import BLUE, MUTED, VERMILLION, cards, chart, row, subtabs, table
 
 INDEX_LABELS = {'value': 'Index (Dec 2015 = 100)', 'date': 'Month', 'variable': 'Series'}
 
@@ -41,12 +41,14 @@ def wage_vs_shelter_waterfall():
     growth = data.growth
     fig = go.Figure(go.Waterfall(
         x=['Nominal<br>wage growth', 'Shelter price growth<br>(subtract)', 'Wage minus<br>shelter growth'],
-        measure=['absolute', 'relative', 'total'],
+        # 'relative' from zero (not 'absolute'): Plotly paints absolute bars with the totals color.
+        measure=['relative', 'relative', 'total'],
         y=[growth.Wages, -growth.Shelter, 0],
-        connector={'line': {'color': '#777'}},
+        connector={'line': {'color': MUTED}},
         increasing={'marker': {'color': BLUE}},
         decreasing={'marker': {'color': VERMILLION}},
-        totals={'marker': {'color': '#BBBBBB'}},
+        # Blue if wages outgrew shelter prices, vermillion if they fell behind.
+        totals={'marker': {'color': BLUE if growth.Wages >= growth.Shelter else VERMILLION}},
     ))
     fig.update_layout(title='Wage growth versus shelter inflation | Dec 2015–Dec 2025',
                       yaxis_title='Percentage points (growth-rate difference)', showlegend=False)
