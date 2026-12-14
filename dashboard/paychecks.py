@@ -41,7 +41,8 @@ def wage_vs_shelter_waterfall():
     growth = data.growth
     fig = go.Figure(go.Waterfall(
         x=['Nominal<br>wage growth', 'Shelter price growth<br>(subtract)', 'Wage minus<br>shelter growth'],
-        measure=['absolute', 'relative', 'total'],
+        # 'relative' from zero (not 'absolute'): Plotly paints absolute bars with the totals color.
+        measure=['relative', 'relative', 'total'],
         y=[growth.Wages, -growth.Shelter, 0],
         connector={'line': {'color': MUTED}},
         increasing={'marker': {'color': BLUE}},
