@@ -68,6 +68,9 @@ def necessities_controls():
         html.Div([html.Label('Years (the chart is rebased to 100 at the start)'),
                   dcc.RangeSlider(FIRST_YEAR, LAST_YEAR, step=1, value=[FIRST_YEAR, LAST_YEAR],
                                   id='necessities-years',
+                                  # 'drag' sends every change; the default 'mouseup' relies on Radix's
+                                  # release-time commit, which sometimes drops a drag and leaves the chart stale.
+                                  updatemode='drag',
                                   marks={year: str(year) for year in range(FIRST_YEAR, LAST_YEAR + 1)})]),
     ], className='form-grid')
 
