@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-from dash import Input, Output, callback, dash_table, dcc, html
+from dash import Input, Output, State, callback, dash_table, dcc, html
 
 from . import data
 from .style import (BLUE, BORDER, DARK_INPUT, HEADER_BG, INPUT_BG, MUTED, PANEL_BG, TEXT, VERMILLION, cards,
@@ -25,7 +25,7 @@ EXPENSES = [
     ('Gasoline', None, 200, 6),
     ('Motor vehicle insurance', 'Motor vehicle insurance', 175, 8),
 ]
-EXPENSE_NAMES = [name for name, *_ in EXPENSES]
+CPI_COLUMNS = {name: column for name, column, *_ in EXPENSES if column is not None}
 
 
 def _two_lines(label):
@@ -50,9 +50,10 @@ def layout():
         style_cell={'backgroundColor': PANEL_BG, 'color': TEXT, 'padding': '10px', 'fontFamily': 'Arial',
                     'border': f'1px solid {BORDER}'},
         style_header={'backgroundColor': HEADER_BG, 'color': TEXT, 'fontWeight': 'bold'},
-        # Editable columns look like input boxes: darker, with a blue edge.
+        style_cell_conditional=[{'if': {'column_id': 'expense'}, 'textAlign': 'left'}],
         style_data_conditional=[{'if': {'column_id': col}, 'backgroundColor': INPUT_BG,
                                  'borderLeft': '3px solid #56B4E9'} for col in ['amount', 'rate']],
+        css=[{'selector': '.show-hide', 'rule': 'display: none'}],
         style_table={'overflowX': 'auto'},
     )
     return html.Div([
@@ -72,11 +73,26 @@ def layout():
             dcc.Dropdown(MONTH_OPTIONS, '2025-12-01', id='budget-end', clearable=False, style=DARK_INPUT),
         ], style={'maxWidth': '500px'}),
         html.P('Historical mode: what your basket at From-month prices would cost at To-month prices. '
-               'Dates apply only to historical mode. Gasoline is scenario-only until a separate BLS series is added. '
-               'Set gasoline to zero for historical comparisons. Food uses broad food CPI, not grocery-only CPI.'),
+               'Dates apply only to historical mode. Food uses broad food CPI, not grocery-only CPI.'),
+        dcc.Store(id='gasoline-input'),
         expense_table,
+        html.P('Historical gasoline CPI is unavailable so excluded from historical comparison.',
+               id='gasoline-note', hidden=True),
         html.Div(id='budget-output'),
     ])
+
+
+@callback(Output('budget-input', 'data'), Output('budget-input', 'hidden_columns'),
+          Output('gasoline-note', 'hidden'), Output('gasoline-input', 'data'),
+          Input('budget-mode', 'value'), State('budget-input', 'data'), State('gasoline-input', 'data'))
+def expense_visibility(mode, rows, saved_gasoline):
+    # Remove the entire row so the table doesn't reserve space for hidden cells.
+    by_name = {row['expense']: row for row in rows}
+    gasoline = by_name.get('Gasoline', saved_gasoline)
+    if mode == 'history':
+        return [by_name[name] for name in CPI_COLUMNS], ['rate'], False, gasoline
+    by_name['Gasoline'] = gasoline
+    return [by_name[name] for name, *_ in EXPENSES], [], True, gasoline
 
 
 def _money(value):
@@ -104,17 +120,19 @@ def _parse_inputs(rows, mode, income):
           Input('budget-start', 'value'), Input('budget-end', 'value'), Input('budget-income', 'value'))
 def budget(rows, mode, start, end, income):
     try:
+        if mode == 'history':
+            rows = [row for row in rows if row['expense'] in CPI_COLUMNS]
+        names = [row['expense'] for row in rows]
         amounts, rates = _parse_inputs(rows, mode, income)
     except (ValueError, TypeError, KeyError):
         return html.P('Enter valid nonnegative expenses and income; future changes must be at least -100%.')
 
     if mode == 'history':
         # Replace each rate with the actual CPI change between the two chosen months.
-        for i, (name, cpi_column, *_) in enumerate(EXPENSES):
+        for i, name in enumerate(names):
             if amounts[i] == 0:
                 continue
-            if cpi_column is None:
-                return html.P('Historical gasoline CPI is unavailable. Set gasoline to zero or choose future mode.')
+            cpi_column = CPI_COLUMNS[name]
             before = data.prices_and_wages.loc[pd.Timestamp(start), cpi_column]
             after = data.prices_and_wages.loc[pd.Timestamp(end), cpi_column]
             if not np.isfinite([before, after]).all() or min(before, after) <= 0:
@@ -129,20 +147,20 @@ def budget(rows, mode, start, end, income):
     if income is not None:
         headline.append(('Income remaining after selected expenses', _money(income - adjusted.sum())))
 
-    before_after = px.bar(pd.DataFrame({'Expense': EXPENSE_NAMES, 'Reference': amounts, 'Adjusted': adjusted}),
+    before_after = px.bar(pd.DataFrame({'Expense': names, 'Reference': amounts, 'Adjusted': adjusted}),
                           x='Expense', y=['Reference', 'Adjusted'], barmode='group',
                           title='Monthly expenses before and after',
                           labels={'value': 'Dollars/month', 'variable': 'Basket'})
     # Higher costs are bad news (vermillion), lower costs good news (blue); the total follows its sign.
-    contributions = go.Figure(go.Waterfall(x=EXPENSE_NAMES + ['Total difference'],
+    contributions = go.Figure(go.Waterfall(x=names + ['Total difference'],
                                            measure=['relative'] * len(change) + ['total'], y=list(change) + [0],
                                            connector={'line': {'color': MUTED}},
                                            increasing={'marker': {'color': VERMILLION}},
                                            decreasing={'marker': {'color': BLUE}},
                                            totals={'marker': {'color': VERMILLION if change.sum() > 0 else BLUE}}))
     contributions.update_layout(title='Contribution to monthly expense change', yaxis_title='Dollars/month')
-    for fig, names in [(before_after, EXPENSE_NAMES), (contributions, EXPENSE_NAMES + ['Total difference'])]:
-        fig.update_xaxes(tickvals=names, ticktext=[_two_lines(name) for name in names], title_text=None)
+    for fig, labels in [(before_after, names), (contributions, names + ['Total difference'])]:
+        fig.update_xaxes(tickvals=labels, ticktext=[_two_lines(name) for name in labels], title_text=None)
 
     if mode == 'history':
         note, source = 'Fixed-basket estimate using national BLS CPI; not actual spending.', 'User inputs and BLS CPI'
