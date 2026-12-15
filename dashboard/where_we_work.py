@@ -435,6 +435,9 @@ def metro_controls():
                   dcc.Dropdown(data.metro_occupation_options, default, id='metro-occupation', clearable=False)]),
         html.Div([html.Label('Only metros with at least this many jobs in the occupation'),
                   dcc.Slider(0, len(METRO_EMPLOYMENT_FLOORS) - 1, step=1, value=3, id='metro-min-jobs',
+                             # 'drag' sends every change; the default 'mouseup' relies on Radix's
+                             # release-time commit, which sometimes drops a drag and leaves the chart stale.
+                             updatemode='drag',
                              marks={i: f'{v:,}' for i, v in enumerate(METRO_EMPLOYMENT_FLOORS)})]),
     ], className='form-grid')
 
