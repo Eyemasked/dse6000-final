@@ -1,6 +1,10 @@
-# Dash GCP Template (Google Cloud Run)
+# Paycheck vs. Price Tag
 
-A starter template for building interactive data visualization dashboards with **[Plotly Dash](https://dash.plotly.com/)**, **Pandas**, **Scikit-Learn**, and **Statsmodels**, deployed as a serverless container on **Google Cloud Run**.
+**Are paychecks keeping up with prices?** An interactive dashboard built on U.S. Bureau of Labor Statistics data: ten years of monthly prices and wages (CPI, average hourly earnings, JOLTS, 2015–2025), 2024 county wages by industry (QCEW) and 2024 occupational wages (OEWS).
+
+Built with **[Plotly Dash](https://dash.plotly.com/)**, **Pandas** and **Scikit-Learn** for DSE6000, and deployed as a serverless container on **Google Cloud Run**. The project started from the course's Dash GCP template.
+
+**Tabs:** Overview · Cost of Living · Paychecks · Wages by Place & Job · Budget Planner
 
 > **Deployment Architecture Note:** This project deploys to **Google Cloud Run** (using `Dockerfile`, Cloud Build, and `run.sh`) rather than legacy Google App Engine (`app.yaml`). Do not use `gcloud app deploy` — use `./run.sh` to build and deploy to Cloud Run.
 
@@ -15,8 +19,8 @@ Google Cloud Shell already comes pre-installed with **Python 3**, **Git**, and t
 Open [Google Cloud Shell](https://shell.cloud.google.com/) and run:
 
 ```bash
-git clone https://gitlab.com/mobibootcamp/dash-gcp-template.git
-cd dash-gcp-template
+git clone https://github.com/Eyemasked/dse6000-final.git
+cd dse6000-final
 chmod +x run.sh
 
 # Create and activate a Python virtual environment
@@ -90,8 +94,8 @@ To validate syntax, build the container image in Cloud Build, and deploy to a pu
 In your terminal (or **Git Bash** on Windows), run:
 
 ```bash
-git clone https://gitlab.com/mobibootcamp/dash-gcp-template.git
-cd dash-gcp-template
+git clone https://github.com/Eyemasked/dse6000-final.git
+cd dse6000-final
 chmod +x run.sh
 
 # Create and activate a Python virtual environment (macOS / Linux / WSL):
@@ -154,6 +158,25 @@ Open your browser to:
 > ```bash
 > gcloud run services delete dash-gcp-app --region us-central1
 > ```
+
+---
+
+## Getting the BLS Data (every teammate, once)
+
+The BLS datasets are **not committed** to git (`data/bls_*.csv` is in `.gitignore`), so after cloning you need to download them yourself. This runs locally and does not need gcloud:
+
+```bash
+source myenv/bin/activate          # with requirements.txt installed
+# Optional: higher API limits with a free key from https://data.bls.gov/registrationEngine/
+# export BLS_API_KEY=your_key_here
+python3 fetch_bls_data.py
+```
+
+This writes everything the dashboard needs to `data/`: the expanded monthly series (`bls_timeseries_expanded.csv`), county wages (`bls_qcew_county.csv`), occupational wages for the U.S. and 393 metro areas (`bls_oews_national.csv`, `bls_oews_msa.csv`), the Metro Detroit series, and the official QCEW benchmarks used by Task 3. It is the only download script; it downloads and checks everything before replacing any file.
+
+> **Re-run it if you fetched data before Dec 7, 2026.** The old `bls_oews_msa.csv` held 137 *nonmetropolitan* areas instead of the metro areas, because the starter script read the wrong workbook from BLS's zip file. The dashboard's metro charts need the corrected file.
+
+Then run the dashboard locally with `python3 main.py` and open <http://127.0.0.1:8057>. Whoever runs `./run.sh` to deploy must have these files locally, because they are uploaded with the build.
 
 ---
 
