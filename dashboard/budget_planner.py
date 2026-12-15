@@ -61,7 +61,7 @@ def layout():
         html.P('Enter an example or your own amounts. Historical mode estimates a fixed basket using national CPI; '
                'future mode uses your assumptions, not a forecast.'),
         html.Label('Optional monthly take-home income ($)'),
-        dcc.Input(id='budget-income', type='number', min=0, step=100, value=4500, debounce=True, style=DARK_INPUT),
+        dcc.Input(id='budget-income', type='number', min=0, step=0.01, value=4500, debounce=True, style=DARK_INPUT),
         dcc.RadioItems(id='budget-mode',
                        options=[{'label': 'Historical comparison', 'value': 'history'},
                                 {'label': 'Future what-if', 'value': 'future'}],
